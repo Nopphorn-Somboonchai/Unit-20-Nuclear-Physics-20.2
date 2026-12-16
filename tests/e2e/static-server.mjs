@@ -2,6 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { APP_CONFIG } from '../../src/shared/config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,8 +21,15 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf'
+  '.ttf': 'font/ttf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 };
+
+// The teacher passcode must not be written in the repository, so the tests use one of their own: the
+// bundle is served with the hash of TEST_PASSCODE in place of the hash in src/shared/config.js.
+const TEST_PASSCODE = 'e2e-only';
+const testHash = createHash('sha256').update(`${APP_CONFIG.projectName}:${TEST_PASSCODE}`).digest('hex');
+const BUNDLE = path.join(ROOT_DIR, 'dist', 'bundle.js');
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -42,6 +51,10 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(fullPath).toLowerCase();
     res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    if (fullPath === BUNDLE) {
+      res.end(fs.readFileSync(BUNDLE, 'utf8').replace(APP_CONFIG.diceLab.teacherPasscodeHash, testHash));
+      return;
+    }
     fs.createReadStream(fullPath).pipe(res);
   });
 });

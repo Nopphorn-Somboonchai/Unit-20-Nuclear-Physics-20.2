@@ -6,10 +6,11 @@
   "scripts": {
     "build:css": "npx @tailwindcss/cli -i ./assets/styles/main.css -o ./assets/styles/style.css",
     "build:js": "npx esbuild src/main.js --bundle --outfile=dist/bundle.js",
+    "build:worksheets": "node scripts/build-worksheets.mjs",
     "build": "npm run build:css && npm run build:js",
     "serve": "npx serve . -p 8080",
     "dev": "npx @tailwindcss/cli -i ./assets/styles/main.css -o ./assets/styles/style.css --watch",
-    "test": "node tests/physics.test.js && node tests/radiation-data.test.js && node tests/utils.test.js && node tests/storage.test.js && node tests/explorer.test.js && node tests/assessment.test.js && node tests/integration.test.js",
+    "test": "node tests/physics.test.js && node tests/radiation-data.test.js && node tests/utils.test.js && node tests/storage.test.js && node tests/explorer.test.js && node tests/activities.test.js && node tests/worksheet.test.js && node tests/assessment.test.js && node tests/integration.test.js",
     "test:e2e": "e2e run"
   },
   "keywords": [
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@e2e-dev/web": "^0.16.1",
+    "docx": "^9.17.0",
     "e2e": "^0.24.0",
     "esbuild": "^0.25.0"
   }

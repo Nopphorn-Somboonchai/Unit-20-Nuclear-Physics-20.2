@@ -3,7 +3,7 @@
  * @description Main application entry point for the Unit 20.2 Interactive Physics Learning Portal
  * (Radioactivity). Composition root: renders the worked examples, initialises section
  * navigation, sets up the global error boundary, initialises offline KaTeX formula rendering and
- * starts the SIM01 dice laboratory, the SIM02 radiation explorer, the INFO01 decay curve, the PRA01 practice and the EXAM01 timed practice exam.
+ * starts the SIM01A and SIM01B dice activities with their exploration, the SIM02 radiation explorer, the INFO01 decay curve, the PRA01 practice and the EXAM01 timed practice exam.
  * Conforms to Physics Learning Standard (v1.13.0).
  */
 
@@ -13,6 +13,7 @@ import { CURIE_BQ, LN2 } from './shared/constants.js';
 import { TabNavigatorAdapter } from './adapters/ui/tab-navigator.js';
 import { WorkedExamplesUIAdapter } from './adapters/ui/worked-examples-ui.js';
 import { ScrollRegionsAdapter } from './adapters/ui/scroll-regions.js';
+import { DiceActivityUIAdapter } from './adapters/ui/dice-activity-ui.js';
 import { DiceLabUIAdapter } from './adapters/ui/dice-lab-ui.js';
 import { RadiationExplorerUIAdapter } from './adapters/ui/radiation-explorer-ui.js';
 import { DecayCurveUIAdapter } from './adapters/ui/decay-curve-ui.js';
@@ -41,7 +42,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Keep sideways-scrolling equations and tables reachable by keyboard (only while they overflow)
     ScrollRegionsAdapter.init();
 
-    // 5. SIM01 — dice laboratory (last, so the learning content never depends on it)
+    // 5. SIM01A and SIM01B — the dice activities, and the free exploration with other dice (after the
+    // learning content, which never depends on them)
+    initIsolated('SIM01A / SIM01B activities', () => DiceActivityUIAdapter.init(document));
     DiceLabUIAdapter.init(document);
 
     // 6. SIM02 — alpha, beta and gamma rays (also independent of the learning content)

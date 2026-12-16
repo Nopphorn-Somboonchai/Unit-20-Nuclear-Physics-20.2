@@ -108,6 +108,19 @@ export class TabNavigatorAdapter {
     this.showSection('learn');
   }
 
+  /**
+   * Open the Simulations section at one card (e.g. from a link in the lesson).
+   * @param {string} cardId - The id of the card; its heading is `<cardId>-title`.
+   * @throws {RangeError} For an unknown card.
+   */
+  static openSimulation(cardId) {
+    const heading = document.getElementById(`${cardId}-title`);
+    if (!heading) throw new RangeError(`Unknown simulation: "${cardId}"`);
+    this.showSection('simulations', { focus: false });
+    document.getElementById(cardId).scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  }
+
   static setMobileMenuOpen(isOpen) {
     if (typeof document === 'undefined') return;
     const mobileMenu = document.getElementById('mobile-menu');
@@ -127,6 +140,7 @@ export class TabNavigatorAdapter {
       window.showSection = (sectionId) => this.showSection(sectionId);
       window.switchLearnTab = (tabId) => this.switchLearnTab(tabId);
       window.openLearnPart = (tabId) => this.openLearnPart(tabId);
+      window.openSimulation = (cardId) => this.openSimulation(cardId);
       window.toggleMobileMenu = () => this.toggleMobileMenu();
     }
     this.showSection('home', { focus: false });

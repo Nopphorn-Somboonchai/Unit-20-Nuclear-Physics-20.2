@@ -5,7 +5,7 @@ import { expect } from 'e2e';
  * Unit 20.2 Radioactivity — smoke E2E.
  * Covers navigation, PART A–E content, rendered worked examples, the four home cards, the way into
  * Practice and Exam (their behaviour is covered by practice-assessment.e2e.ts; Simulations by the
- * SIM01 / SIM02 / INFO01 suites), and the mobile menu. Locators use unique ids.
+ * SIM01A / SIM01B / SIM01 / SIM02 / INFO01 suites), and the mobile menu. Locators use unique ids.
  */
 describe('Unit 20.2 Radioactivity Portal — smoke', () => {
   beforeEach(async ({ app }) => {
@@ -98,15 +98,20 @@ describe('Unit 20.2 Radioactivity Portal — smoke', () => {
     await expect(browser.locator('#learn-tab-part-e ol li details').first()).toContainText('ปรากฏการณ์ที่ธาตุแผ่รังสีได้เอง');
   });
 
-  test('the lesson opens the simulations: SIM02 from PART B, SIM01 from PART D and E, INFO01 from PART E', async ({ browser }) => {
-    for (const [part, link] of [['b', 'sim02'], ['d', 'sim01'], ['e', 'sim01'], ['e', 'info01']]) {
+  test('the lesson opens the simulations: SIM02 from PART B, SIM01A from PART D, SIM01B and INFO01 from PART E', async ({ browser }) => {
+    for (const [part, link] of [['b', 'sim02'], ['d', 'sim01a'], ['e', 'sim01b'], ['e', 'info01']]) {
       await browser.locator('#btn-header-home').click();
       await browser.locator('[data-nav-card="learn"]').click();
       await browser.locator(`#btn-tab-part-${part}`).click();
       await expect(browser.locator(`#learn-tab-part-${part} [data-link="${link}"]`)).toContainText(link.toUpperCase());
       await browser.locator(`#learn-tab-part-${part} [data-link="${link}"] button`).click();
       await expect(browser.locator('#sec-simulations')).toBeVisible();
-      await expect(browser.locator(`#${link}-canvas`)).toBeAttached();
+      if (link.startsWith('sim01')) {
+        await expect(browser.locator(`#${link}-start`)).toBeVisible();
+        expect(await browser.evaluate(() => document.activeElement?.id)).toBe(`${link}-title`);
+      } else {
+        await expect(browser.locator(`#${link}-canvas`)).toBeAttached();
+      }
     }
   });
 

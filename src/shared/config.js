@@ -51,6 +51,11 @@ export const APP_CONFIG = {
     tolerancePercent: 3.0 // ±3% for general numeric answers; mass numbers and atomic numbers are exact
   },
 
+  diceLab: Object.freeze({
+    // SHA-256 of "<projectName>:<passcode>". Not a secret store: see src/application/lab-access.js.
+    teacherPasscodeHash: '10f58ba79804693482b2a329e39c7c57d0c8e4774b85c8c3b22eb9a5fe2ef728'
+  }),
+
   storageKeys: {
     examResult: `${STORAGE_NAMESPACE}exam_latest_result`,
     examSession: `${STORAGE_NAMESPACE}exam_active_session`,

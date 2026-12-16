@@ -40,6 +40,10 @@
       tolerancePercent: 3
       // ±3% for general numeric answers; mass numbers and atomic numbers are exact
     },
+    diceLab: Object.freeze({
+      // SHA-256 of "<projectName>:<passcode>". Not a secret store: see src/application/lab-access.js.
+      teacherPasscodeHash: "10f58ba79804693482b2a329e39c7c57d0c8e4774b85c8c3b22eb9a5fe2ef728"
+    }),
     storageKeys: {
       examResult: `${STORAGE_NAMESPACE}exam_latest_result`,
       examSession: `${STORAGE_NAMESPACE}exam_active_session`,
@@ -78,17 +82,17 @@
      */
     static render(latex, elementOrId, displayMode = false) {
       if (typeof document === "undefined") return false;
-      const el4 = typeof elementOrId === "string" ? document.getElementById(elementOrId) : elementOrId;
-      if (!el4) {
+      const el5 = typeof elementOrId === "string" ? document.getElementById(elementOrId) : elementOrId;
+      if (!el5) {
         console.warn(`[KaTeXAdapter] Target element "${elementOrId}" not found in DOM`);
         return false;
       }
       if (typeof window.katex === "undefined") {
-        el4.textContent = latex;
+        el5.textContent = latex;
         return false;
       }
       try {
-        window.katex.render(latex, el4, {
+        window.katex.render(latex, el5, {
           displayMode,
           throwOnError: false,
           strict: false,
@@ -97,7 +101,7 @@
         return true;
       } catch (err) {
         console.error("[KaTeXAdapter] KaTeX render error:", err);
-        el4.textContent = latex;
+        el5.textContent = latex;
         return false;
       }
     }
@@ -172,8 +176,8 @@
       this.currentSection = targetSection;
       if (typeof document === "undefined") return;
       SECTION_IDS.forEach((sec) => {
-        const el4 = document.getElementById(`sec-${sec}`);
-        if (el4) el4.classList.toggle("hidden", sec !== targetSection);
+        const el5 = document.getElementById(`sec-${sec}`);
+        if (el5) el5.classList.toggle("hidden", sec !== targetSection);
       });
       document.querySelectorAll("[data-nav-target]").forEach((btn) => {
         if (btn.dataset.navTarget === targetSection) {
@@ -231,6 +235,18 @@
       this.switchLearnTab(tabId);
       this.showSection("learn");
     }
+    /**
+     * Open the Simulations section at one card (e.g. from a link in the lesson).
+     * @param {string} cardId - The id of the card; its heading is `<cardId>-title`.
+     * @throws {RangeError} For an unknown card.
+     */
+    static openSimulation(cardId) {
+      const heading = document.getElementById(`${cardId}-title`);
+      if (!heading) throw new RangeError(`Unknown simulation: "${cardId}"`);
+      this.showSection("simulations", { focus: false });
+      document.getElementById(cardId).scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    }
     static setMobileMenuOpen(isOpen) {
       if (typeof document === "undefined") return;
       const mobileMenu = document.getElementById("mobile-menu");
@@ -248,6 +264,7 @@
         window.showSection = (sectionId) => this.showSection(sectionId);
         window.switchLearnTab = (tabId) => this.switchLearnTab(tabId);
         window.openLearnPart = (tabId) => this.openLearnPart(tabId);
+        window.openSimulation = (cardId) => this.openSimulation(cardId);
         window.toggleMobileMenu = () => this.toggleMobileMenu();
       }
       this.showSection("home", { focus: false });
@@ -339,13 +356,13 @@
   }
   var halfLifeFromLambda = (decayConstant) => LN2 / requirePositive(decayConstant, "decayConstant");
   var lambdaFromHalfLife = (halfLife2) => LN2 / requirePositive(halfLife2, "halfLife");
-  function timeForFraction(halfLife2, fraction) {
+  function timeForFraction(halfLife2, fraction2) {
     requirePositive(halfLife2, "halfLife");
-    requireFiniteNumber(fraction, "fraction");
-    if (fraction <= 0 || fraction > 1) throw new RangeError(`fraction must be in (0, 1] (received: ${fraction})`);
-    const halvings = Math.round(-Math.log2(fraction));
-    if (Math.abs(fraction * 2 ** halvings - 1) > 1e-9) {
-      throw new RangeError(`fraction must be 1/2\u207F with a whole n (received: ${fraction})`);
+    requireFiniteNumber(fraction2, "fraction");
+    if (fraction2 <= 0 || fraction2 > 1) throw new RangeError(`fraction must be in (0, 1] (received: ${fraction2})`);
+    const halvings = Math.round(-Math.log2(fraction2));
+    if (Math.abs(fraction2 * 2 ** halvings - 1) > 1e-9) {
+      throw new RangeError(`fraction must be 1/2\u207F with a whole n (received: ${fraction2})`);
     }
     return { halvings, time: halvings * halfLife2 };
   }
@@ -832,9 +849,9 @@
       const noteNodes = example.notes.map((note) => {
         const style = NOTE_STYLES[note.kind] ?? NOTE_STYLES.info;
         const box = el("div", `flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed ${style.box}`);
-        const icon2 = el("i", `${style.icon} mt-0.5`);
-        icon2.setAttribute("aria-hidden", "true");
-        box.append(icon2, el("span", "", note.textTh));
+        const icon3 = el("i", `${style.icon} mt-0.5`);
+        icon3.setAttribute("aria-hidden", "true");
+        box.append(icon3, el("span", "", note.textTh));
         return box;
       });
       host.replaceChildren(title, problem, givenBlock, stepList, answer, ...noteNodes);
@@ -1129,176 +1146,310 @@
     }
   };
 
-  // src/adapters/canvas/dice-lab-plotter.js
+  // src/adapters/canvas/dice-tray-plotter.js
   var COLORS = Object.freeze({
     background: "#090D16",
-    panel: "#0f172a",
-    panelBorder: "#1e293b",
-    axis: "#cbd5e1",
-    tick: "#94a3b8",
-    grid: "rgba(148, 163, 184, 0.14)",
-    title: "#67e8f9",
-    point: "#22d3ee",
-    selected: "#fbbf24",
-    mean: "#f472b6",
-    labelBackground: "rgba(15, 23, 42, 0.92)"
+    tray: "#1e3a34",
+    trayBorder: "#3f6b5f",
+    caption: "#e2e8f0",
+    plain: "#f8fafc",
+    plainEdge: "#94a3b8",
+    plainPip: "#1e293b",
+    painted: "#c2410c",
+    paintedEdge: "#fdba74",
+    paintedPip: "#ffffff",
+    mark: "#fde047"
+  });
+  var PIPS_OF_FACE = Object.freeze([1, 6, 2, 3, 4, 5]);
+  var PIP_LAYOUT = Object.freeze({
+    1: [[0, 0]],
+    2: [[-1, -1], [1, 1]],
+    3: [[-1, -1], [0, 0], [1, 1]],
+    4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+    6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]
   });
   var FONT_UI = "Prompt, Sarabun, sans-serif";
-  var FONT_MONO = "Fira Code, monospace";
-  function plotArea(width, height) {
+  var MAX_DIE = 40;
+  function trayArea(width, height) {
     const pad = width < 420 ? 8 : 14;
-    return { left: pad + 44, right: width - pad - 14, top: pad + 40, bottom: height - pad - 44 };
+    return { left: pad, top: pad + 30, right: width - pad, bottom: height - pad };
   }
-  function tickStep(max, count) {
-    return [1, 2, 5, 10, 20, 50, 100].find((step) => max / step <= count) ?? 200;
+  function trayLayout(count, area) {
+    const width = area.right - area.left;
+    const height = area.bottom - area.top;
+    let best = { cell: 0, columns: 1 };
+    for (let columns = 1; columns <= count; columns += 1) {
+      const cell2 = Math.min(width / columns, height / Math.ceil(count / columns));
+      if (cell2 > best.cell) best = { cell: cell2, columns };
+    }
+    const cell = Math.min(best.cell, MAX_DIE / 0.68);
+    const rows = Math.ceil(count / best.columns);
+    const left = (area.left + area.right) / 2 - best.columns * cell / 2;
+    const top = (area.top + area.bottom) / 2 - rows * cell / 2;
+    return {
+      size: cell * 0.68,
+      centres: Array.from({ length: count }, (_, i) => ({
+        x: left + (i % best.columns + 0.5) * cell,
+        y: top + (Math.floor(i / best.columns) + 0.5) * cell
+      }))
+    };
   }
-  var DiceLabPlotter = class {
-    /**
-     * @param {import('./canvas-renderer.js').CanvasRenderer} renderer
-     */
+  var DiceTrayPlotter = class {
+    /** @param {import('./canvas-renderer.js').CanvasRenderer} renderer */
     constructor(renderer) {
       this.r = renderer;
       this.ctx = renderer.ctx;
     }
-    resize() {
-      this.r.resize();
-    }
-    destroy() {
-      this.r.destroy();
-    }
-    /**
-     * @param {object} snapshot - From `DiceLab.getSnapshot()`.
-     */
-    render(snapshot) {
+    /** @param {{ diceUp: readonly number[] | null, painted: number, highlight: boolean, captionTh: string }} tray */
+    render(tray) {
       const { width, height } = this.r;
       const compact = width < 420;
-      const pad = compact ? 8 : 14;
-      const area = plotArea(width, height);
+      const area = trayArea(width, height);
       this.r.clear(COLORS.background);
-      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS.panel, stroke: COLORS.panelBorder });
-      const title = snapshot.mode === "constant" ? "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35" : "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 3 \u0E23\u0E2D\u0E1A";
-      this.r.drawLabel(compact ? title : `${title} \xB7 ${snapshot.diceTh}`, pad + 10, pad + 15, {
-        font: `bold ${compact ? 11 : 12}px ${FONT_UI}`,
-        color: COLORS.title,
-        align: "left"
-      });
-      if (snapshot.mode === "constant") this.#drawConstant(snapshot, area, compact);
-      else this.#drawHalfLife(snapshot, area, compact);
+      this.r.drawRoundedRect(area.left, area.top, area.right - area.left, area.bottom - area.top, 12, { fill: COLORS.tray, stroke: COLORS.trayBorder, lineWidth: 2 });
+      this.r.drawLabel(tray.captionTh, area.left + 4, area.top - 15, { font: `bold ${compact ? 11 : 13}px ${FONT_UI}`, color: COLORS.caption, align: "left" });
+      if (!tray.diceUp) return;
+      const inner = { left: area.left + 6, top: area.top + 6, right: area.right - 6, bottom: area.bottom - 6 };
+      const { size, centres } = trayLayout(tray.diceUp.length, inner);
+      tray.diceUp.forEach((face, i) => this.#drawDie(centres[i], size, face, face < tray.painted, tray.highlight, i));
     }
-    /** Vertical axis from 0 to `max` with grid lines. @returns {(value: number) => number} value → y */
-    #drawVerticalAxis(area, max, step, compact) {
-      const { left, right, top, bottom } = area;
-      const toY = (value) => bottom - value / max * (bottom - top);
-      for (let value = 0; value <= max; value += step) {
-        const y = toY(value);
-        this.r.drawLine(left, y, right, y, COLORS.grid, 1);
-        this.r.drawLine(left - 4, y, left, y, COLORS.tick, 1);
-        this.r.drawLabel(String(value), left - 8, y, { font: `${compact ? 9.5 : 10.5}px ${FONT_MONO}`, color: COLORS.tick, align: "right" });
-      }
-      this.r.drawLine(left, bottom, right, bottom, COLORS.axis, 1.2);
-      this.r.drawLine(left, bottom, left, top, COLORS.axis, 1.2);
-      this.ctx.save();
-      this.ctx.translate(left - 32, (top + bottom) / 2);
-      this.ctx.rotate(-Math.PI / 2);
-      this.r.drawLabel("\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01", 0, 0, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI}`, color: COLORS.tick });
-      this.ctx.restore();
-      return toY;
-    }
-    #drawConstant({ series, throwIndex }, area, compact) {
-      const { left, right, bottom } = area;
-      const highest = Math.max(...series.flatMap((row) => row.throws));
-      const step = tickStep(Math.max(highest, 1), 6);
-      const max = (Math.floor(highest / step) + 1) * step;
-      const toY = this.#drawVerticalAxis(area, max, step, compact);
-      const groupWidth = (right - left) / series.length;
-      series.forEach((row, g) => {
-        const start = left + g * groupWidth;
-        const slot = (groupWidth - 16) / row.throws.length;
-        row.throws.forEach((value, i) => {
-          const isSelected = i + 1 === throwIndex;
-          const x = start + 8 + i * slot;
-          const barWidth = Math.max(3, slot - (compact ? 3 : 8));
-          this.ctx.fillStyle = isSelected ? COLORS.selected : COLORS.point;
-          this.ctx.fillRect(x, toY(value), barWidth, bottom - toY(value));
-        });
-        const y = toY(row.mean);
-        this.r.drawLine(start + 4, y, start + groupWidth - 6, y, COLORS.mean, 2, [5, 4]);
-        row.throws.forEach((value, i) => {
-          const isSelected = i + 1 === throwIndex;
-          if (compact && !isSelected) return;
-          const barWidth = Math.max(3, slot - (compact ? 3 : 8));
-          this.r.drawLabel(String(value), start + 8 + i * slot + barWidth / 2, toY(value) - 11, {
-            font: `bold ${compact ? 10 : 11}px ${FONT_MONO}`,
-            color: isSelected ? COLORS.selected : COLORS.axis,
-            bgColor: COLORS.labelBackground,
-            padding: 2
-          });
-        });
-        this.r.drawLabel(`\u0E17\u0E2D\u0E14 ${row.dice} \u0E25\u0E39\u0E01`, start + groupWidth / 2, bottom + 14, { font: `${compact ? 10 : 11.5}px ${FONT_UI}`, color: COLORS.axis });
-        this.r.drawLabel(`\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 ${row.mean.toFixed(1)}`, start + groupWidth / 2, bottom + 31, { font: `bold ${compact ? 10 : 11.5}px ${FONT_UI}`, color: COLORS.mean });
-        if (g > 0) this.r.drawLine(start, bottom, start, area.top, COLORS.grid, 1);
-      });
-    }
-    #drawHalfLife({ halfLife: halfLife2, throwIndex }, area, compact) {
-      const { left, right, bottom } = area;
-      const { means, readings } = halfLife2;
-      const last = means.length - 1;
-      const toY = this.#drawVerticalAxis(area, means[0], 10, compact);
-      const toX = (k) => left + k / last * (right - left);
-      const step = tickStep(last, compact ? 7 : 12);
-      for (let k = 0; k <= last; k += step) {
-        const x2 = toX(k);
-        this.r.drawLine(x2, bottom, x2, area.top, COLORS.grid, 1);
-        this.r.drawLine(x2, bottom, x2, bottom + 4, COLORS.tick, 1);
-        this.r.drawLabel(String(k), x2, bottom + 14, { font: `${compact ? 9.5 : 10.5}px ${FONT_MONO}`, color: COLORS.tick });
-      }
-      this.r.drawLabel("\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14", (left + right) / 2, bottom + 31, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI}`, color: COLORS.tick });
-      readings.forEach(({ level, throws }) => {
-        if (throws === null) return;
-        const x2 = toX(throws);
-        const y2 = toY(level);
-        this.r.drawLine(left, y2, x2, y2, COLORS.mean, 1.2, [4, 4]);
-        this.r.drawLine(x2, y2, x2, bottom, COLORS.mean, 1.2, [4, 4]);
-      });
+    #drawDie({ x, y }, size, face, isPainted, highlight, index) {
       const ctx = this.ctx;
       ctx.save();
-      ctx.beginPath();
-      means.forEach((value, k) => k === 0 ? ctx.moveTo(toX(k), toY(value)) : ctx.lineTo(toX(k), toY(value)));
-      ctx.strokeStyle = COLORS.point;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = COLORS.point;
-      means.forEach((value, k) => {
+      ctx.translate(x, y);
+      ctx.rotate(((index * 37 + face * 53) % 17 - 8) * 0.026);
+      this.r.drawRoundedRect(-size / 2, -size / 2, size, size, size * 0.2, {
+        fill: isPainted ? COLORS.painted : COLORS.plain,
+        stroke: isPainted ? COLORS.paintedEdge : COLORS.plainEdge,
+        lineWidth: 1.5
+      });
+      ctx.fillStyle = isPainted ? COLORS.paintedPip : COLORS.plainPip;
+      for (const [px, py] of PIP_LAYOUT[PIPS_OF_FACE[face]]) {
         ctx.beginPath();
-        ctx.arc(toX(k), toY(value), last > 25 ? 2.5 : 4, 0, Math.PI * 2);
+        ctx.arc(px * size / 4, py * size / 4, Math.max(1.4, size * 0.09), 0, Math.PI * 2);
         ctx.fill();
-      });
+      }
       ctx.restore();
-      readings.forEach(({ level, throws }) => {
-        if (throws === null) return;
-        this.r.drawLabel(`${level} \u0E25\u0E39\u0E01: ${throws.toFixed(1)}`, toX(throws) + 8, toY(level) - 10, {
-          font: `bold ${compact ? 10 : 11.5}px ${FONT_UI}`,
-          color: COLORS.mean,
-          align: "left",
-          bgColor: COLORS.labelBackground,
-          padding: 2
-        });
-      });
-      const x = toX(throwIndex);
-      const y = toY(means[throwIndex]);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.selected;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, 9.5, 0, Math.PI * 2);
-      ctx.strokeStyle = COLORS.selected;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
+      if (highlight && isPainted) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, size * 0.7, 0, Math.PI * 2);
+        ctx.strokeStyle = COLORS.mark;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   };
+
+  // src/adapters/canvas/half-life-graph-plotter.js
+  var COLORS2 = Object.freeze({
+    background: "#ffffff",
+    small: "#dcf5e0",
+    large: "#86d796",
+    axis: "#0f172a",
+    text: "#334155",
+    reading: "#be185d",
+    plate: "rgba(255, 255, 255, 0.92)"
+  });
+  var SERIES_STYLES = Object.freeze({
+    1: Object.freeze({ color: "#1d4ed8", dash: [], square: false }),
+    2: Object.freeze({ color: "#c2410c", dash: [6, 3], square: true })
+  });
+  var FONT_UI2 = "Prompt, Sarabun, sans-serif";
+  var FONT_MONO = "Fira Code, monospace";
+  var THROWS_PER_SQUARE = 2;
+  var DICE_PER_SQUARE = 5;
+  var SQUARES_ACROSS = 12;
+  var SQUARES_UP = 9;
+  function graphFrame(width, height, lastThrow) {
+    const squares = Math.max(SQUARES_ACROSS, Math.ceil(lastThrow / THROWS_PER_SQUARE));
+    const compact = width < 420;
+    const area = { left: compact ? 40 : 54, right: width - (compact ? 10 : 18), top: compact ? 44 : 30, bottom: height - 44 };
+    const maxThrow = squares * THROWS_PER_SQUARE;
+    const maxDice = SQUARES_UP * DICE_PER_SQUARE;
+    return {
+      area,
+      squares,
+      maxThrow,
+      maxDice,
+      compact,
+      toX: (k) => area.left + k / maxThrow * (area.right - area.left),
+      toY: (n) => area.bottom - n / maxDice * (area.bottom - area.top)
+    };
+  }
+  var HalfLifeGraphPlotter = class {
+    /** @param {import('./canvas-renderer.js').CanvasRenderer} renderer */
+    constructor(renderer) {
+      this.r = renderer;
+      this.ctx = renderer.ctx;
+    }
+    /** @param {{ series: { id: string, labelTh: string, means: number[], readings: { level: number, throws: number }[] }[] }} graph */
+    render({ series }) {
+      const frame = graphFrame(this.r.width, this.r.height, Math.max(...series.map((part) => part.means.length - 1)));
+      this.r.clear(COLORS2.background);
+      this.#drawPaper(frame);
+      this.#drawAxes(frame);
+      for (const part of series) this.#drawReadingLines(part, frame);
+      for (const part of series) this.#drawSeries(part, frame);
+      series.forEach((part, i) => this.#drawReadingLabels(part, frame, i));
+      this.#drawLegend(series, frame);
+    }
+    #drawPaper({ area, squares, compact }) {
+      const draw = (across, up, color, lineWidth) => {
+        for (let i = 0; i <= across; i += 1) {
+          const x = area.left + i / across * (area.right - area.left);
+          this.r.drawLine(x, area.top, x, area.bottom, color, lineWidth);
+        }
+        for (let i = 0; i <= up; i += 1) {
+          const y = area.bottom - i / up * (area.bottom - area.top);
+          this.r.drawLine(area.left, y, area.right, y, color, lineWidth);
+        }
+      };
+      if (!compact) draw(squares * 10, SQUARES_UP * 10, COLORS2.small, 0.6);
+      draw(squares, SQUARES_UP, COLORS2.large, 1);
+    }
+    #drawAxes({ area, maxThrow, maxDice, toX, toY, compact }) {
+      this.r.drawLine(area.left, area.bottom, area.right, area.bottom, COLORS2.axis, 1.6);
+      this.r.drawLine(area.left, area.bottom, area.left, area.top, COLORS2.axis, 1.6);
+      const font = `${compact ? 9.5 : 11}px ${FONT_MONO}`;
+      for (let k = 0; k <= maxThrow; k += compact ? 4 : THROWS_PER_SQUARE) this.r.drawLabel(String(k), toX(k), area.bottom + 12, { font, color: COLORS2.text });
+      for (let n = 0; n <= maxDice; n += DICE_PER_SQUARE) this.r.drawLabel(String(n), area.left - 6, toY(n), { font, color: COLORS2.text, align: "right" });
+      const titleFont = `bold ${compact ? 10 : 12}px ${FONT_UI2}`;
+      this.r.drawLabel("\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14", (area.left + area.right) / 2, area.bottom + 31, { font: titleFont, color: COLORS2.text });
+      this.ctx.save();
+      this.ctx.translate(compact ? 10 : 14, (area.top + area.bottom) / 2);
+      this.ctx.rotate(-Math.PI / 2);
+      this.r.drawLabel("\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D", 0, 0, { font: titleFont, color: COLORS2.text });
+      this.ctx.restore();
+    }
+    #drawReadingLines({ readings }, { area, toX, toY }) {
+      for (const { level, throws } of readings) {
+        this.r.drawLine(area.left, toY(level), toX(throws), toY(level), COLORS2.reading, 1.3, [4, 4]);
+        this.r.drawLine(toX(throws), toY(level), toX(throws), area.bottom, COLORS2.reading, 1.3, [4, 4]);
+      }
+    }
+    #drawSeries({ id, means }, { toX, toY }) {
+      const { color, dash, square } = SERIES_STYLES[id];
+      for (let k = 1; k < means.length; k += 1) this.r.drawLine(toX(k - 1), toY(means[k - 1]), toX(k), toY(means[k]), color, 1.8, dash);
+      means.forEach((value, k) => this.#drawPoint(toX(k), toY(value), color, square));
+    }
+    #drawPoint(x, y, color, square) {
+      this.ctx.fillStyle = color;
+      if (square) {
+        this.ctx.fillRect(x - 3.5, y - 3.5, 7, 7);
+        return;
+      }
+      this.ctx.beginPath();
+      this.ctx.arc(x, y, 4, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+    /** The labels of the two parts stand at different heights above the axis, so they never overlap. */
+    #drawReadingLabels({ id, readings }, { area, toX, compact }, row) {
+      for (const { throws } of readings) {
+        this.r.drawLabel(throws.toFixed(1), toX(throws), area.bottom - 12 - row * 18, {
+          font: `bold ${compact ? 9.5 : 11}px ${FONT_MONO}`,
+          color: SERIES_STYLES[id].color,
+          bgColor: COLORS2.plate,
+          padding: 1
+        });
+      }
+    }
+    #drawLegend(series, { area, compact }) {
+      series.forEach(({ id, labelTh }, i) => {
+        const { color, square } = SERIES_STYLES[id];
+        const x = compact ? area.left + 8 : area.left + 10 + i * 210;
+        const y = compact ? 13 + i * 17 : 15;
+        this.#drawPoint(x, y, color, square);
+        this.r.drawLabel(labelTh, x + 10, y, { font: `bold ${compact ? 10.5 : 12}px ${FONT_UI2}`, color, align: "left" });
+      });
+    }
+  };
+
+  // src/application/activity-content.js
+  var MIN_ANSWER_LENGTH = 15;
+  var freezeAll = (items) => Object.freeze(items.map((item) => Object.freeze(item)));
+  var ACTIVITY_20_1 = Object.freeze({
+    number: "20.1",
+    titleTh: "\u0E2A\u0E16\u0E32\u0E19\u0E01\u0E32\u0E23\u0E13\u0E4C\u0E08\u0E33\u0E25\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E2A\u0E25\u0E32\u0E22\u0E02\u0E2D\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35",
+    objectivesTh: Object.freeze(["\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E04\u0E48\u0E32\u0E04\u0E07\u0E15\u0E31\u0E27\u0E01\u0E32\u0E23\u0E2A\u0E25\u0E32\u0E22\u0E02\u0E2D\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E40\u0E1B\u0E23\u0E35\u0E22\u0E1A\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C"]),
+    materialsTh: Object.freeze(["\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 1 \u0E01\u0E25\u0E48\u0E2D\u0E07", "\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 6 \u0E2B\u0E19\u0E49\u0E32 \u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 1 \u0E2B\u0E19\u0E49\u0E32 50 \u0E25\u0E39\u0E01", "\u0E16\u0E32\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E23\u0E2D\u0E07\u0E23\u0E31\u0E1A\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 1 \u0E2D\u0E31\u0E19"]),
+    procedureTh: Object.freeze([
+      "\u0E19\u0E33\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 30 \u0E25\u0E39\u0E01\u0E43\u0E2A\u0E48\u0E01\u0E25\u0E48\u0E2D\u0E07 \u0E2A\u0E48\u0E27\u0E19\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E40\u0E01\u0E47\u0E1A\u0E44\u0E27\u0E49 \u0E43\u0E2B\u0E49\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E25\u0E39\u0E01\u0E41\u0E17\u0E19\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A \u0E41\u0E25\u0E30\u0E01\u0E32\u0E23\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E41\u0E17\u0E19\u0E01\u0E32\u0E23\u0E2A\u0E25\u0E32\u0E22",
+      "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14\u0E25\u0E07\u0E1A\u0E19\u0E16\u0E32\u0E14\u0E1E\u0E23\u0E49\u0E2D\u0E21 \u0E46 \u0E01\u0E31\u0E19 \u0E19\u0E31\u0E1A\u0E41\u0E25\u0E30\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35",
+      "\u0E19\u0E33\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14\u0E43\u0E2A\u0E48\u0E01\u0E25\u0E48\u0E2D\u0E07 \u0E41\u0E25\u0E49\u0E27\u0E17\u0E33\u0E0B\u0E49\u0E33\u0E02\u0E49\u0E2D 2 \u0E2D\u0E35\u0E01 4 \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E17\u0E31\u0E49\u0E07 5 \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25",
+      "\u0E2B\u0E32\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19\u0E23\u0E30\u0E2B\u0E27\u0E48\u0E32\u0E07\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E01\u0E31\u0E1A\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14 \u0E04\u0E48\u0E32\u0E19\u0E35\u0E49\u0E04\u0E37\u0E2D\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E35\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E08\u0E30\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25",
+      "\u0E17\u0E33\u0E0B\u0E49\u0E33\u0E02\u0E49\u0E2D 2 \u0E16\u0E36\u0E07\u0E02\u0E49\u0E2D 4 \u0E42\u0E14\u0E22\u0E40\u0E1B\u0E25\u0E35\u0E48\u0E22\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E40\u0E1B\u0E47\u0E19 40 \u0E41\u0E25\u0E30 50 \u0E25\u0E39\u0E01 \u0E15\u0E32\u0E21\u0E25\u0E33\u0E14\u0E31\u0E1A"
+    ]),
+    steps: freezeAll([
+      { titleTh: "\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 30 \u0E25\u0E39\u0E01\u0E25\u0E07\u0E01\u0E25\u0E48\u0E2D\u0E07", instructionTh: '\u0E01\u0E23\u0E2D\u0E01\u0E2B\u0E49\u0E2D\u0E07\u0E41\u0E25\u0E30\u0E40\u0E25\u0E02\u0E17\u0E35\u0E48 \u0E01\u0E14\u0E40\u0E23\u0E34\u0E48\u0E21 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E14 "\u0E43\u0E2A\u0E48 30 \u0E25\u0E39\u0E01" \u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 1 \u0E25\u0E39\u0E01\u0E41\u0E17\u0E19\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A 1 \u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A' },
+      { titleTh: "\u0E17\u0E2D\u0E14 \u0E19\u0E31\u0E1A \u0E41\u0E25\u0E30\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01", instructionTh: '\u0E01\u0E14 "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C" \u0E19\u0E31\u0E1A\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 \u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E14 "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25"' },
+      { titleTh: "\u0E17\u0E2D\u0E14\u0E0B\u0E49\u0E33\u0E2D\u0E35\u0E01 4 \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22", instructionTh: "\u0E43\u0E2A\u0E48\u0E01\u0E25\u0E31\u0E1A\u0E17\u0E31\u0E49\u0E07 30 \u0E25\u0E39\u0E01\u0E17\u0E38\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07 \u0E40\u0E21\u0E37\u0E48\u0E2D\u0E04\u0E23\u0E1A 5 \u0E04\u0E23\u0E31\u0E49\u0E07\u0E43\u0E2B\u0E49\u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22" },
+      { titleTh: "\u0E2B\u0E32\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19", instructionTh: "\u0E19\u0E33\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E2B\u0E32\u0E23\u0E14\u0E49\u0E27\u0E22\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14 \u0E04\u0E48\u0E32\u0E19\u0E35\u0E49\u0E04\u0E37\u0E2D\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E35\u0E48\u0E08\u0E30\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35" },
+      { titleTh: "\u0E17\u0E33\u0E0B\u0E49\u0E33\u0E14\u0E49\u0E27\u0E22 40 \u0E41\u0E25\u0E30 50 \u0E25\u0E39\u0E01", instructionTh: "\u0E40\u0E1B\u0E25\u0E35\u0E48\u0E22\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E43\u0E19\u0E01\u0E25\u0E48\u0E2D\u0E07 \u0E41\u0E25\u0E49\u0E27\u0E17\u0E33\u0E40\u0E2B\u0E21\u0E37\u0E2D\u0E19\u0E40\u0E14\u0E34\u0E21\u0E08\u0E19\u0E04\u0E23\u0E1A\u0E17\u0E31\u0E49\u0E07\u0E2A\u0E2D\u0E07\u0E41\u0E16\u0E27" },
+      { titleTh: "\u0E15\u0E2D\u0E1A\u0E04\u0E33\u0E16\u0E32\u0E21\u0E17\u0E49\u0E32\u0E22\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21", instructionTh: "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E15\u0E19\u0E40\u0E2D\u0E07\u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A 3 \u0E02\u0E49\u0E2D \u0E41\u0E25\u0E49\u0E27\u0E08\u0E36\u0E07\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A" }
+    ]),
+    questions: freezeAll([
+      {
+        questionTh: "\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E35\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E08\u0E30\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19 30, 40 \u0E41\u0E25\u0E30 50 \u0E25\u0E39\u0E01 \u0E41\u0E15\u0E01\u0E15\u0E48\u0E32\u0E07\u0E01\u0E31\u0E19\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48 \u0E2D\u0E22\u0E48\u0E32\u0E07\u0E44\u0E23",
+        modelTh: "\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14 30, 40 \u0E41\u0E25\u0E30 50 \u0E25\u0E39\u0E01\u0E21\u0E35\u0E04\u0E48\u0E32\u0E43\u0E01\u0E25\u0E49\u0E40\u0E04\u0E35\u0E22\u0E07\u0E01\u0E31\u0E19"
+      },
+      {
+        questionTh: "\u0E16\u0E49\u0E32\u0E40\u0E1B\u0E23\u0E35\u0E22\u0E1A\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E35\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E08\u0E30\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E43\u0E19\u0E17\u0E32\u0E07\u0E04\u0E13\u0E34\u0E15\u0E28\u0E32\u0E2A\u0E15\u0E23\u0E4C \u0E04\u0E48\u0E32\u0E17\u0E35\u0E48\u0E44\u0E14\u0E49\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E33\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21\u0E40\u0E1B\u0E47\u0E19\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E44\u0E23",
+        modelTh: "\u0E04\u0E48\u0E32\u0E17\u0E35\u0E48\u0E44\u0E14\u0E49\u0E43\u0E01\u0E25\u0E49\u0E40\u0E04\u0E35\u0E22\u0E07\u0E01\u0E31\u0E1A\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E32\u0E07\u0E04\u0E13\u0E34\u0E15\u0E28\u0E32\u0E2A\u0E15\u0E23\u0E4C \u0E04\u0E37\u0E2D 1/6 \u0E2B\u0E23\u0E37\u0E2D\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 0.167"
+      },
+      {
+        questionTh: "\u0E16\u0E49\u0E32\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E40\u0E1B\u0E47\u0E19 100 \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E40\u0E1B\u0E47\u0E19 1000 \u0E25\u0E39\u0E01 \u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E35\u0E48\u0E44\u0E14\u0E49\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E33\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21\u0E08\u0E30\u0E41\u0E15\u0E01\u0E15\u0E48\u0E32\u0E07\u0E44\u0E1B\u0E08\u0E32\u0E01\u0E40\u0E14\u0E34\u0E21\u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48 \u0E2D\u0E22\u0E48\u0E32\u0E07\u0E44\u0E23",
+        modelTh: "\u0E41\u0E15\u0E01\u0E15\u0E48\u0E32\u0E07\u0E08\u0E32\u0E01\u0E40\u0E14\u0E34\u0E21 \u0E42\u0E14\u0E22\u0E21\u0E35\u0E41\u0E19\u0E27\u0E42\u0E19\u0E49\u0E21\u0E40\u0E02\u0E49\u0E32\u0E43\u0E01\u0E25\u0E49\u0E04\u0E27\u0E32\u0E21\u0E19\u0E48\u0E32\u0E08\u0E30\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E32\u0E07\u0E04\u0E13\u0E34\u0E15\u0E28\u0E32\u0E2A\u0E15\u0E23\u0E4C\u0E21\u0E32\u0E01\u0E22\u0E34\u0E48\u0E07\u0E02\u0E36\u0E49\u0E19"
+      }
+    ])
+  });
+  var ACTIVITY_20_2 = Object.freeze({
+    number: "20.2",
+    titleTh: "\u0E2A\u0E16\u0E32\u0E19\u0E01\u0E32\u0E23\u0E13\u0E4C\u0E08\u0E33\u0E25\u0E2D\u0E07\u0E04\u0E23\u0E36\u0E48\u0E07\u0E0A\u0E35\u0E27\u0E34\u0E15",
+    objectivesTh: Object.freeze([
+      "\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E04\u0E23\u0E36\u0E48\u0E07\u0E0A\u0E35\u0E27\u0E34\u0E15\u0E02\u0E2D\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E40\u0E1B\u0E23\u0E35\u0E22\u0E1A\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C",
+      "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E04\u0E27\u0E32\u0E21\u0E2A\u0E31\u0E21\u0E1E\u0E31\u0E19\u0E18\u0E4C\u0E23\u0E30\u0E2B\u0E27\u0E48\u0E32\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E01\u0E31\u0E1A\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C",
+      "\u0E2B\u0E32\u0E04\u0E23\u0E36\u0E48\u0E07\u0E0A\u0E35\u0E27\u0E34\u0E15\u0E08\u0E32\u0E01\u0E01\u0E23\u0E32\u0E1F\u0E17\u0E35\u0E48\u0E44\u0E14\u0E49\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E25\u0E30\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E2A\u0E2D\u0E07\u0E2B\u0E19\u0E49\u0E32"
+    ]),
+    materialsTh: Object.freeze([
+      "\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 1 \u0E01\u0E25\u0E48\u0E2D\u0E07",
+      "\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 6 \u0E2B\u0E19\u0E49\u0E32 \u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 1 \u0E2B\u0E19\u0E49\u0E32 40 \u0E25\u0E39\u0E01",
+      "\u0E1B\u0E32\u0E01\u0E01\u0E32\u0E40\u0E21\u0E08\u0E34\u0E01\u0E2B\u0E23\u0E37\u0E2D\u0E0A\u0E2D\u0E25\u0E4C\u0E01\u0E2A\u0E35 1 \u0E14\u0E49\u0E32\u0E21",
+      "\u0E16\u0E32\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E23\u0E2D\u0E07\u0E23\u0E31\u0E1A\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 1 \u0E2D\u0E31\u0E19"
+    ]),
+    procedureTh: Object.freeze([
+      "\u0E19\u0E33\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E31\u0E49\u0E07 40 \u0E25\u0E39\u0E01\u0E43\u0E2A\u0E48\u0E01\u0E25\u0E48\u0E2D\u0E07 \u0E43\u0E2B\u0E49\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E25\u0E39\u0E01\u0E41\u0E17\u0E19\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A \u0E41\u0E25\u0E30\u0E01\u0E32\u0E23\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E41\u0E17\u0E19\u0E01\u0E32\u0E23\u0E2A\u0E25\u0E32\u0E22",
+      "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14\u0E1E\u0E23\u0E49\u0E2D\u0E21 \u0E46 \u0E01\u0E31\u0E19 \u0E04\u0E31\u0E14\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E2D\u0E2D\u0E01 \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E01\u0E31\u0E1A\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D",
+      "\u0E19\u0E33\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E21\u0E32\u0E17\u0E2D\u0E14\u0E15\u0E48\u0E2D \u0E17\u0E33\u0E0B\u0E49\u0E33\u0E02\u0E49\u0E2D 2 \u0E08\u0E19\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E40\u0E1E\u0E35\u0E22\u0E07 1\u20133 \u0E25\u0E39\u0E01 \u0E2B\u0E23\u0E37\u0E2D\u0E44\u0E21\u0E48\u0E21\u0E35\u0E40\u0E25\u0E22",
+      "\u0E17\u0E33\u0E0B\u0E49\u0E33\u0E02\u0E49\u0E2D 1 \u0E16\u0E36\u0E07\u0E02\u0E49\u0E2D 3 \u0E2D\u0E35\u0E01 2 \u0E23\u0E2D\u0E1A \u0E41\u0E25\u0E49\u0E27\u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E08\u0E32\u0E01\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E41\u0E15\u0E48\u0E25\u0E30\u0E04\u0E23\u0E31\u0E49\u0E07 \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25",
+      "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E42\u0E14\u0E22\u0E43\u0E2B\u0E49\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E2D\u0E22\u0E39\u0E48\u0E1A\u0E19\u0E41\u0E01\u0E19\u0E15\u0E31\u0E49\u0E07 \u0E41\u0E25\u0E30\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E2D\u0E22\u0E39\u0E48\u0E1A\u0E19\u0E41\u0E01\u0E19\u0E19\u0E2D\u0E19 \u0E41\u0E25\u0E49\u0E27\u0E2B\u0E32\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E08\u0E19\u0E21\u0E35\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E40\u0E2B\u0E25\u0E37\u0E2D 20, 10 \u0E41\u0E25\u0E30 5 \u0E25\u0E39\u0E01"
+    ]),
+    procedurePart2Th: "\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E1A\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E38\u0E01\u0E25\u0E39\u0E01\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E2D\u0E35\u0E01 1 \u0E2B\u0E19\u0E49\u0E32 \u0E43\u0E19\u0E14\u0E49\u0E32\u0E19\u0E15\u0E23\u0E07\u0E02\u0E49\u0E32\u0E21\u0E01\u0E31\u0E1A\u0E2B\u0E19\u0E49\u0E32\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E44\u0E27\u0E49\u0E41\u0E25\u0E49\u0E27 \u0E17\u0E33\u0E0B\u0E49\u0E33\u0E15\u0E32\u0E21\u0E02\u0E31\u0E49\u0E19\u0E15\u0E2D\u0E19\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E1A\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1 \u0E41\u0E25\u0E30\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E1A\u0E19\u0E41\u0E01\u0E19\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E19",
+    steps: freezeAll([
+      { titleTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1: \u0E43\u0E2A\u0E48 40 \u0E25\u0E39\u0E01\u0E25\u0E07\u0E01\u0E25\u0E48\u0E2D\u0E07", instructionTh: "\u0E01\u0E23\u0E2D\u0E01\u0E2B\u0E49\u0E2D\u0E07\u0E41\u0E25\u0E30\u0E40\u0E25\u0E02\u0E17\u0E35\u0E48 \u0E01\u0E14\u0E40\u0E23\u0E34\u0E48\u0E21 \u0E41\u0E25\u0E49\u0E27\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 1 \u0E2B\u0E19\u0E49\u0E32 40 \u0E25\u0E39\u0E01" },
+      { titleTh: "\u0E17\u0E2D\u0E14 \u0E04\u0E31\u0E14\u0E2D\u0E2D\u0E01 \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D", instructionTh: "\u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 1 \u0E19\u0E31\u0E1A\u0E41\u0E25\u0E30\u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E40\u0E2D\u0E07\u0E17\u0E38\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07 \u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E15\u0E48\u0E2D\u0E08\u0E19\u0E08\u0E1A\u0E23\u0E2D\u0E1A" },
+      { titleTh: "\u0E17\u0E33\u0E2D\u0E35\u0E01 2 \u0E23\u0E2D\u0E1A \u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22", instructionTh: "\u0E01\u0E14\u0E17\u0E2D\u0E14\u0E17\u0E35\u0E25\u0E30\u0E04\u0E23\u0E31\u0E49\u0E07 \u0E40\u0E27\u0E47\u0E1A\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E43\u0E2B\u0E49 \u0E41\u0E25\u0E49\u0E27\u0E04\u0E33\u0E19\u0E27\u0E13\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 1\u20133" },
+      { titleTh: "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E43\u0E19\u0E43\u0E1A\u0E07\u0E32\u0E19\u0E41\u0E25\u0E30\u0E2D\u0E48\u0E32\u0E19\u0E04\u0E48\u0E32", instructionTh: "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E25\u0E07\u0E01\u0E23\u0E30\u0E14\u0E32\u0E29\u0E01\u0E23\u0E32\u0E1F\u0E43\u0E19\u0E43\u0E1A\u0E07\u0E32\u0E19 \u0E2D\u0E48\u0E32\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D 20, 10 \u0E41\u0E25\u0E30 5 \u0E25\u0E39\u0E01 \u0E41\u0E25\u0E49\u0E27\u0E19\u0E33\u0E21\u0E32\u0E01\u0E23\u0E2D\u0E01" },
+      { titleTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2: \u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 2 \u0E2B\u0E19\u0E49\u0E32", instructionTh: "\u0E17\u0E33\u0E40\u0E2B\u0E21\u0E37\u0E2D\u0E19\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1 \u0E14\u0E49\u0E27\u0E22\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 2 \u0E2B\u0E19\u0E49\u0E32 \u0E41\u0E25\u0E30\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E1A\u0E19\u0E41\u0E01\u0E19\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E19" },
+      { titleTh: "\u0E15\u0E2D\u0E1A\u0E04\u0E33\u0E16\u0E32\u0E21\u0E17\u0E49\u0E32\u0E22\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21", instructionTh: "\u0E40\u0E02\u0E35\u0E22\u0E19\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E15\u0E19\u0E40\u0E2D\u0E07\u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A 3 \u0E02\u0E49\u0E2D \u0E41\u0E25\u0E49\u0E27\u0E08\u0E36\u0E07\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A" }
+    ]),
+    questions: freezeAll([
+      {
+        questionTh: "\u0E04\u0E23\u0E36\u0E48\u0E07\u0E0A\u0E35\u0E27\u0E34\u0E15\u0E02\u0E2D\u0E07\u0E19\u0E34\u0E27\u0E40\u0E04\u0E25\u0E35\u0E22\u0E2A\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E40\u0E1B\u0E23\u0E35\u0E22\u0E1A\u0E44\u0E14\u0E49\u0E01\u0E31\u0E1A\u0E1B\u0E23\u0E34\u0E21\u0E32\u0E13\u0E43\u0E14\u0E43\u0E19\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C",
+        modelTh: "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E41\u0E25\u0E49\u0E27\u0E17\u0E33\u0E43\u0E2B\u0E49\u0E21\u0E35\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E2D\u0E22\u0E39\u0E48\u0E04\u0E23\u0E36\u0E48\u0E07\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19"
+      },
+      {
+        questionTh: "\u0E01\u0E23\u0E32\u0E1F\u0E17\u0E35\u0E48\u0E44\u0E14\u0E49\u0E08\u0E32\u0E01\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21\u0E17\u0E31\u0E49\u0E07 2 \u0E15\u0E2D\u0E19 \u0E21\u0E35\u0E25\u0E31\u0E01\u0E29\u0E13\u0E30\u0E40\u0E2B\u0E21\u0E37\u0E2D\u0E19\u0E41\u0E25\u0E30\u0E41\u0E15\u0E01\u0E15\u0E48\u0E32\u0E07\u0E01\u0E31\u0E19\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E44\u0E23",
+        modelTh: "\u0E40\u0E2B\u0E21\u0E37\u0E2D\u0E19\u0E01\u0E31\u0E19\u0E04\u0E37\u0E2D\u0E40\u0E1B\u0E47\u0E19\u0E40\u0E2A\u0E49\u0E19\u0E42\u0E04\u0E49\u0E07\u0E41\u0E25\u0E30\u0E15\u0E31\u0E14\u0E41\u0E01\u0E19\u0E15\u0E31\u0E49\u0E07 \u0E15\u0E48\u0E32\u0E07\u0E01\u0E31\u0E19\u0E04\u0E37\u0E2D\u0E01\u0E23\u0E32\u0E1F\u0E02\u0E2D\u0E07\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2 \u0E43\u0E0A\u0E49\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E41\u0E25\u0E49\u0E27\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E04\u0E23\u0E36\u0E48\u0E07\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E19\u0E49\u0E2D\u0E22\u0E01\u0E27\u0E48\u0E32\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1"
+      },
+      {
+        questionTh: "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14\u0E41\u0E25\u0E49\u0E27\u0E17\u0E33\u0E43\u0E2B\u0E49\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E25\u0E14\u0E25\u0E07\u0E08\u0E32\u0E01 40 \u0E40\u0E2B\u0E25\u0E37\u0E2D 20 \u0E25\u0E39\u0E01 \u0E08\u0E32\u0E01 20 \u0E40\u0E2B\u0E25\u0E37\u0E2D 10 \u0E25\u0E39\u0E01 \u0E41\u0E25\u0E30\u0E08\u0E32\u0E01 10 \u0E40\u0E2B\u0E25\u0E37\u0E2D 5 \u0E25\u0E39\u0E01 \u0E43\u0E19\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1 \u0E41\u0E25\u0E30\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2 \u0E21\u0E35\u0E04\u0E48\u0E32\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13\u0E40\u0E17\u0E48\u0E32\u0E43\u0E14\u0E1A\u0E49\u0E32\u0E07 \u0E41\u0E25\u0E30\u0E21\u0E35\u0E04\u0E48\u0E32\u0E40\u0E1B\u0E47\u0E19\u0E2A\u0E31\u0E14\u0E2A\u0E48\u0E27\u0E19\u0E01\u0E31\u0E19\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E44\u0E23",
+        modelTh: "\u0E08\u0E32\u0E01\u0E01\u0E23\u0E32\u0E1F\u0E44\u0E14\u0E49\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 4 \u0E04\u0E23\u0E31\u0E49\u0E07\u0E43\u0E19\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1 \u0E41\u0E25\u0E30\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 2 \u0E04\u0E23\u0E31\u0E49\u0E07\u0E43\u0E19\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2 \u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2 \u0E08\u0E36\u0E07\u0E43\u0E0A\u0E49\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13\u0E04\u0E23\u0E36\u0E48\u0E07\u0E2B\u0E19\u0E36\u0E48\u0E07\u0E02\u0E2D\u0E07\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1"
+      }
+    ])
+  });
 
   // src/utils/seeded-random.js
   function hashSeed(...parts) {
@@ -1341,6 +1492,7 @@
   // src/application/dice-lab.js
   var MODES = Object.freeze(["constant", "half-life"]);
   var FACE_CHOICES = Object.freeze([6, 10, 20]);
+  var EXPLORE_FACES = Object.freeze([10, 20]);
   var PAINTED_CHOICES = Object.freeze([1, 2]);
   var DICE_COUNTS = Object.freeze([30, 40, 50]);
   var THROWS_PER_COUNT = 5;
@@ -1350,12 +1502,13 @@
   var READING_LEVELS = Object.freeze([20, 10, 5]);
   var MAX_THROWS = 1e3;
   var MAX_SET = 999;
-  var DEFAULT_STATE = Object.freeze({ mode: "constant", faces: 6, painted: 1, setNumber: 1, throwIndex: 1 });
+  var DEFAULT_STATE = Object.freeze({ mode: "constant", faces: 10, painted: 1, setNumber: 1, throwIndex: 1 });
   var mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-  function throwDice(random, count, faces, painted) {
-    let up = 0;
-    for (let i = 0; i < count; i += 1) if (Math.floor(random() * faces) < painted) up += 1;
-    return up;
+  function throwDice(random, count, faces) {
+    return Object.freeze(Array.from({ length: count }, () => Math.floor(random() * faces)));
+  }
+  function countPainted(diceUp, painted) {
+    return diceUp.filter((face) => face < painted).length;
   }
   function requireDice(faces, painted, setNumber) {
     if (!FACE_CHOICES.includes(faces)) throw new RangeError(`faces must be one of ${FACE_CHOICES.join(", ")} (received: ${String(faces)})`);
@@ -1368,9 +1521,10 @@
     requireDice(faces, painted, setNumber);
     return Object.freeze(DICE_COUNTS.map((dice) => {
       const random = createSeededRandom(hashSeed("dice-constant", setNumber, faces, painted, dice));
-      const throws = Object.freeze(Array.from({ length: THROWS_PER_COUNT }, () => throwDice(random, dice, faces, painted)));
+      const diceUp = Object.freeze(Array.from({ length: THROWS_PER_COUNT }, () => throwDice(random, dice, faces)));
+      const throws = Object.freeze(diceUp.map((thrown) => countPainted(thrown, painted)));
       const average = mean(throws);
-      return Object.freeze({ dice, throws, mean: average, ratio: average / dice });
+      return Object.freeze({ dice, diceUp, throws, mean: average, ratio: average / dice });
     }));
   }
   function readThrowsAt(values, level) {
@@ -1384,17 +1538,23 @@
     requireDice(faces, painted, setNumber);
     const generators = Array.from({ length: ROUNDS }, (_, round) => createSeededRandom(hashSeed("dice-half-life", setNumber, faces, painted, round + 1)));
     const rounds = generators.map(() => [HALF_LIFE_DICE]);
+    const diceUp = generators.map(() => []);
     for (let k = 0; k < MAX_THROWS && rounds.some((round) => round.at(-1) > STOP_AT); k += 1) {
-      rounds.forEach((round, i) => round.push(round.at(-1) - throwDice(generators[i], round.at(-1), faces, painted)));
+      rounds.forEach((round, i) => {
+        const thrown = throwDice(generators[i], round.at(-1), faces);
+        diceUp[i].push(thrown);
+        round.push(round.at(-1) - countPainted(thrown, painted));
+      });
     }
     const means = rounds[0].map((_, k) => mean(rounds.map((round) => round[k])));
     return Object.freeze({
       rounds: Object.freeze(rounds.map((round) => Object.freeze(round))),
+      diceUp: Object.freeze(diceUp.map((round) => Object.freeze(round))),
       means: Object.freeze(means),
       readings: Object.freeze(READING_LEVELS.map((level) => Object.freeze({ level, throws: readThrowsAt(means, level) })))
     });
   }
-  var diceNameTh = ({ faces, painted }) => `${faces === 6 ? "\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 6 \u0E2B\u0E19\u0E49\u0E32" : `\u0E25\u0E39\u0E01\u0E40\u0E2B\u0E25\u0E35\u0E48\u0E22\u0E21 ${faces} \u0E2B\u0E19\u0E49\u0E32`} \u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 ${painted} \u0E2B\u0E19\u0E49\u0E32`;
+  var diceNameTh = ({ faces, painted }) => `\u0E25\u0E39\u0E01\u0E40\u0E2B\u0E25\u0E35\u0E48\u0E22\u0E21 ${faces} \u0E2B\u0E19\u0E49\u0E32 \u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 ${painted} \u0E2B\u0E19\u0E49\u0E32`;
   function constantSnapshot(state) {
     const series = runConstantActivity(state);
     const throwIndex = Math.min(state.throwIndex, THROWS_PER_COUNT);
@@ -1466,8 +1626,9 @@
       if (!MODES.includes(mode)) throw new RangeError(`Unknown mode: "${String(mode)}"`);
       this._apply({ ...this.state, mode, throwIndex: 1 });
     }
-    /** @param {number} faces - 6, 10 or 20. */
+    /** @param {number} faces - 10 or 20. @throws {RangeError} */
     setFaces(faces) {
+      if (!EXPLORE_FACES.includes(faces)) throw new RangeError(`faces must be one of ${EXPLORE_FACES.join(", ")} (received: ${String(faces)})`);
       this._apply({ ...this.state, faces, throwIndex: 1 });
     }
     /** @param {number} painted - 1 or 2. */
@@ -1502,13 +1663,1575 @@
     }
   };
 
+  // src/utils/numeric-answer.js
+  var THAI_DIGIT_ZERO = 3664;
+  var SUPERSCRIPT_MAP = Object.freeze({
+    "\u2070": "0",
+    "\xB9": "1",
+    "\xB2": "2",
+    "\xB3": "3",
+    "\u2074": "4",
+    "\u2075": "5",
+    "\u2076": "6",
+    "\u2077": "7",
+    "\u2078": "8",
+    "\u2079": "9",
+    "\u207B": "-",
+    "\u207A": "+"
+  });
+  var DECIMAL = "(?:\\d+\\.?\\d*|\\.\\d+)";
+  var PLAIN = new RegExp(`^[+-]?${DECIMAL}(?:[eE][+-]?\\d+)?$`);
+  var TIMES_TEN = new RegExp(`^([+-]?${DECIMAL})[\xD7xX*\xB7\u22C5]10\\^?\\(?([+-]?\\d+)\\)?$`);
+  var FRACTION = new RegExp(`^([+-]?${DECIMAL})/(${DECIMAL})$`);
+  var MAX_EXPONENT = 400;
+  function normalise(text) {
+    let out = "";
+    for (const ch of text) {
+      const code = ch.codePointAt(0);
+      if (code >= THAI_DIGIT_ZERO && code <= THAI_DIGIT_ZERO + 9) {
+        out += String(code - THAI_DIGIT_ZERO);
+      } else if (Object.hasOwn(SUPERSCRIPT_MAP, ch)) {
+        out += SUPERSCRIPT_MAP[ch];
+      } else if (ch === "\u2212" || ch === "\u2013" || ch === "\u2014") {
+        out += "-";
+      } else if (/\s/u.test(ch)) {
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+  function parseNumericAnswer(input) {
+    if (typeof input !== "string") return { ok: false, reason: "empty" };
+    const text = normalise(input);
+    if (text === "") return { ok: false, reason: "empty" };
+    let value;
+    let match;
+    if (PLAIN.test(text)) {
+      value = Number(text);
+    } else if ((match = TIMES_TEN.exec(text)) !== null) {
+      const exponent = Number(match[2]);
+      if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: "range" };
+      value = Number(match[1]) * 10 ** exponent;
+    } else if ((match = FRACTION.exec(text)) !== null) {
+      const denominator = Number(match[2]);
+      if (denominator === 0) return { ok: false, reason: "range" };
+      value = Number(match[1]) / denominator;
+    } else {
+      return { ok: false, reason: "format" };
+    }
+    if (!Number.isFinite(value)) return { ok: false, reason: "range" };
+    return { ok: true, value };
+  }
+  var BOUNDARY_SLACK = 1e-9;
+  function isWithinRelativeTolerance(actual, expected, tolerance) {
+    if (!Number.isFinite(expected) || expected === 0) {
+      throw new RangeError(`expected must be a non-zero finite number (received: ${String(expected)})`);
+    }
+    if (!Number.isFinite(tolerance) || tolerance < 0) {
+      throw new RangeError(`tolerance must be a non-negative number (received: ${String(tolerance)})`);
+    }
+    if (!Number.isFinite(actual)) return false;
+    return Math.abs(actual - expected) <= Math.abs(expected) * tolerance * (1 + BOUNDARY_SLACK);
+  }
+
+  // src/utils/sha256.js
+  var fraction = (value) => Math.floor((value - Math.floor(value)) * 2 ** 32);
+  function firstPrimes(count) {
+    const primes = [];
+    for (let n = 2; primes.length < count; n += 1) if (primes.every((p) => n % p !== 0)) primes.push(n);
+    return primes;
+  }
+  var PRIMES = firstPrimes(64);
+  var ROUND_CONSTANTS = PRIMES.map((p) => fraction(Math.cbrt(p)));
+  var INITIAL_STATE = PRIMES.slice(0, 8).map((p) => fraction(Math.sqrt(p)));
+  var rotate = (x, n) => x >>> n | x << 32 - n;
+  function sha256Hex(text) {
+    const message = new TextEncoder().encode(String(text));
+    const size = Math.ceil((message.length + 9) / 64) * 64;
+    const bytes = new Uint8Array(size);
+    bytes.set(message);
+    bytes[message.length] = 128;
+    const view = new DataView(bytes.buffer);
+    view.setUint32(size - 8, Math.floor(message.length * 8 / 2 ** 32));
+    view.setUint32(size - 4, message.length * 8 >>> 0);
+    const state = [...INITIAL_STATE];
+    const w = new Array(64);
+    for (let offset = 0; offset < size; offset += 64) {
+      for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(offset + i * 4);
+      for (let i = 16; i < 64; i += 1) {
+        const s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ w[i - 15] >>> 3;
+        const s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ w[i - 2] >>> 10;
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1 | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = state;
+      for (let i = 0; i < 64; i += 1) {
+        const t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + (e & f ^ ~e & g) + ROUND_CONSTANTS[i] + w[i] | 0;
+        const t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+        [h, g, f, e, d, c, b, a] = [g, f, e, d + t1 | 0, c, b, a, t1 + t2 | 0];
+      }
+      [a, b, c, d, e, f, g, h].forEach((value, i) => {
+        state[i] = state[i] + value | 0;
+      });
+    }
+    return state.map((value) => (value >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+
+  // src/application/lab-access.js
+  var ROOMS = Object.freeze({ min: 1, max: 20 });
+  var ROLLS = Object.freeze({ min: APP_CONFIG.minRollNumber, max: APP_CONFIG.maxRollNumber });
+  var STUDENT_SETS = ROOMS.max * ROLLS.max;
+  var DEMO_SETS = Object.freeze({ min: STUDENT_SETS + 1, max: MAX_SET });
+  var inRange = (value, { min, max }) => Number.isInteger(value) && value >= min && value <= max;
+  function setNumberFor({ room, roll }) {
+    if (!inRange(room, ROOMS)) throw new RangeError(`room must be ${ROOMS.min}\u2013${ROOMS.max} (received: ${String(room)})`);
+    if (!inRange(roll, ROLLS)) throw new RangeError(`roll must be ${ROLLS.min}\u2013${ROLLS.max} (received: ${String(roll)})`);
+    return (room - ROOMS.min) * ROLLS.max + roll;
+  }
+  function parseIdentity(roomText, rollText) {
+    const fields = [["room", roomText, ROOMS, "\u0E2B\u0E49\u0E2D\u0E07"], ["roll", rollText, ROLLS, "\u0E40\u0E25\u0E02\u0E17\u0E35\u0E48"]];
+    const values = {};
+    for (const [field, text, range, nameTh] of fields) {
+      const parsed = parseNumericAnswer(text);
+      if (!parsed.ok || !inRange(parsed.value, range)) {
+        return { ok: false, field, messageTh: `\u0E01\u0E23\u0E2D\u0E01${nameTh}\u0E40\u0E1B\u0E47\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E40\u0E15\u0E47\u0E21 ${range.min}\u2013${range.max}` };
+      }
+      values[field] = parsed.value;
+    }
+    return { ok: true, ...values };
+  }
+  function nextDemoSet(setNumber) {
+    return setNumber >= DEMO_SETS.min && setNumber < DEMO_SETS.max ? setNumber + 1 : DEMO_SETS.min;
+  }
+  function isTeacherPasscode(passcode, expectedHash = APP_CONFIG.diceLab.teacherPasscodeHash) {
+    return typeof passcode === "string" && sha256Hex(`${APP_CONFIG.projectName}:${passcode.trim()}`) === expectedHash;
+  }
+
+  // src/application/lab-activity.js
+  var COUNTS_BEFORE_HINT = 2;
+  var ROUNDING_SLACK = 1e-9;
+  var isClose = (actual, expected, tolerance) => Math.abs(actual - expected) <= tolerance + ROUNDING_SLACK;
+  var LabActivity = class {
+    /**
+     * @param {object} content - ACTIVITY_20_1 or ACTIVITY_20_2.
+     * @param {{ demo?: boolean, onUpdate?: ((snapshot: object) => void) | null }} [options]
+     */
+    constructor(content, { demo = false, onUpdate = null } = {}) {
+      this.content = content;
+      this.demo = demo;
+      this.onUpdate = onUpdate;
+      this._clear();
+      if (demo) this._open(DEMO_SETS.min, "\u0E0A\u0E38\u0E14\u0E2A\u0E32\u0E18\u0E34\u0E15");
+      this._emit();
+    }
+    /** Begin with the learner's own set of throws. @param {{ room: number, roll: number }} identity @throws {RangeError} */
+    start({ room, roll }) {
+      const setNumber = setNumberFor({ room, roll });
+      this._clear();
+      this._open(setNumber, `\u0E2B\u0E49\u0E2D\u0E07 ${room} \u0E40\u0E25\u0E02\u0E17\u0E35\u0E48 ${roll}`);
+      this._emit({ kind: "info", textTh: this.startMessageTh });
+    }
+    /** Demonstration with any set: a demonstration set, or the set of a learner to check. */
+    demoOpen(setNumber, ownerTh) {
+      this._requireDemo();
+      this._clear();
+      this._open(setNumber, ownerTh);
+      this._emit();
+    }
+    /** Forget everything, including who is working. */
+    reset() {
+      this._clear();
+      this._emit();
+    }
+    /** @param {number} index @param {string} text */
+    setAnswer(index, text) {
+      this._requireAnswer(index);
+      this.answers[index].text = String(text);
+      if (!this._answerReady(index)) this.answers[index].open = false;
+      this._emit(this.feedback);
+    }
+    /** Open or close the model answer, once the learner has written an answer of their own. */
+    toggleModelAnswer(index) {
+      this._requireAnswer(index);
+      if (!this._answerReady(index)) return;
+      this.answers[index].open = !this.answers[index].open;
+      this._emit(this.feedback);
+    }
+    /** Demonstration: make everything before `step` done. @param {number} step - 1 to 6. */
+    demoGoTo(step) {
+      this._requireDemo();
+      if (!Number.isInteger(step) || step < 1 || step > this.content.steps.length) throw new RangeError(`Unknown step: ${String(step)}`);
+      this._open(this.setNumber, this.ownerTh);
+      this._fillBefore(step);
+      this._emit();
+    }
+    getSnapshot() {
+      return this.snapshot;
+    }
+    /** @private */
+    _clear() {
+      this.answers = this.content.questions.map(() => ({ text: "", open: false }));
+      this._open(null, "");
+    }
+    /** @private */
+    _open(setNumber, ownerTh) {
+      this.setNumber = setNumber;
+      this.ownerTh = ownerTh;
+      this._begin(setNumber);
+    }
+    /** @private */
+    _requireDemo() {
+      if (!this.demo) throw new Error("Only a demonstration can do this");
+    }
+    /** @private */
+    _requireAnswer(index) {
+      if (!this.answers[index]) throw new RangeError(`Unknown question: ${String(index)}`);
+    }
+    /** @private */
+    _answerLength(index) {
+      return this.answers[index].text.trim().length;
+    }
+    /** @private Model answers open after the throws are finished and the learner has written something. */
+    _answerReady(index) {
+      return this.demo || this._answerLength(index) >= MIN_ANSWER_LENGTH && this._practicalDone().every(Boolean);
+    }
+    /** @private */
+    _steps() {
+      const answered = !this.demo && this.answers.every((_, i) => this._answerLength(i) >= MIN_ANSWER_LENGTH);
+      const done = [...this._practicalDone(), answered];
+      const current = done.indexOf(false);
+      return this.content.steps.map((step, i) => Object.freeze({ ...step, number: i + 1, done: done[i], current: i === current }));
+    }
+    /** @private */
+    _emit(feedback = null) {
+      this.feedback = feedback;
+      const steps = this._steps();
+      const completed = steps.filter((step) => step.done).length;
+      this.snapshot = Object.freeze({
+        number: this.content.number,
+        isDemo: this.demo,
+        started: this.setNumber !== null,
+        setNumber: this.setNumber,
+        ownerTh: this.ownerTh,
+        steps,
+        progress: Object.freeze({ completed, total: steps.length, percent: Math.round(completed / steps.length * 100) }),
+        feedback,
+        answers: this.content.questions.map((question, i) => Object.freeze({
+          questionTh: question.questionTh,
+          text: this.answers[i].text,
+          length: this._answerLength(i),
+          ready: this._answerReady(i),
+          modelTh: this.answers[i].open ? question.modelTh : null
+        })),
+        ...this._detail()
+      });
+      this.onUpdate?.(this.snapshot);
+    }
+  };
+
+  // src/application/constant-activity.js
+  var RATIO_TOLERANCE = 5e-3;
+  var PAINTED = 1;
+  var LINE_COUNT = 3;
+  var total = (values) => values.reduce((a, b) => a + b, 0);
+  var ConstantActivity = class extends LabActivity {
+    constructor(options) {
+      super(ACTIVITY_20_1, options);
+    }
+    get startMessageTh() {
+      return `\u0E01\u0E14 "\u0E43\u0E2A\u0E48 ${DICE_COUNTS[0]} \u0E25\u0E39\u0E01" \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E40\u0E23\u0E34\u0E48\u0E21\u0E02\u0E31\u0E49\u0E19\u0E17\u0E35\u0E48 1`;
+    }
+    /** @param {string} id - '30', '40' or '50'; each opens when the one before is finished. @throws {RangeError} */
+    loadBox(id) {
+      const index = DICE_COUNTS.indexOf(Number(id));
+      if (index < 0) throw new RangeError(`Unknown box: ${String(id)}`);
+      if (!this._canLoad(index)) return;
+      this.rows[index].loaded = true;
+      this.active = index;
+      this.tray = null;
+      this._emit({ kind: "info", textTh: `\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C ${id} \u0E25\u0E39\u0E01\u0E25\u0E07\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E41\u0E25\u0E49\u0E27 \u0E01\u0E14 "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C"` });
+    }
+    throwDice() {
+      if (!this._canThrow()) return;
+      this.tray = { row: this.active, index: this.rows[this.active].recorded, pending: true, wrong: 0, highlight: false };
+      this._emit({ kind: "info", textTh: '\u0E19\u0E31\u0E1A\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 \u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E14 "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25"' });
+    }
+    /** @param {string} text - The learner's count of painted dice. */
+    record(text) {
+      if (!this.tray?.pending) return;
+      const expected = this._expectedCount();
+      const parsed = parseNumericAnswer(text);
+      if (!parsed.ok || !Number.isInteger(parsed.value) || parsed.value < 0) {
+        this._emit({ kind: "error", textTh: "\u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E40\u0E1B\u0E47\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E40\u0E15\u0E47\u0E21" });
+        return;
+      }
+      if (parsed.value !== expected) {
+        this.tray.wrong += 1;
+        if (this.tray.wrong >= COUNTS_BEFORE_HINT) this.tray.highlight = true;
+        this._emit({ kind: "error", textTh: this.tray.highlight ? "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07 \u0E17\u0E33\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E2B\u0E21\u0E32\u0E22\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E43\u0E2B\u0E49\u0E41\u0E25\u0E49\u0E27 \u0E25\u0E2D\u0E07\u0E19\u0E31\u0E1A\u0E43\u0E2B\u0E21\u0E48" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E01\u0E31\u0E1A\u0E43\u0E19\u0E16\u0E32\u0E14 \u0E25\u0E2D\u0E07\u0E19\u0E31\u0E1A\u0E43\u0E2B\u0E21\u0E48\u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07" });
+        return;
+      }
+      this._recordNow();
+      const { recorded } = this.rows[this.active];
+      this._emit({
+        kind: "ok",
+        textTh: recorded < THROWS_PER_COUNT ? `\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${recorded} \u0E41\u0E25\u0E49\u0E27: ${expected} \u0E25\u0E39\u0E01 \u0E43\u0E2A\u0E48\u0E01\u0E25\u0E31\u0E1A\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14\u0E41\u0E25\u0E49\u0E27\u0E17\u0E2D\u0E14\u0E15\u0E48\u0E2D` : `\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E41\u0E25\u0E49\u0E27: ${expected} \u0E25\u0E39\u0E01 \u0E04\u0E23\u0E1A ${THROWS_PER_COUNT} \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E41\u0E25\u0E30\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19\u0E02\u0E2D\u0E07\u0E41\u0E16\u0E27\u0E19\u0E35\u0E49`
+      });
+    }
+    /** @param {string} id - 'row'. @param {string[]} texts - Mean and ratio. */
+    submitForm(id, texts) {
+      if (id !== "row" || !this._rowThrown()) return;
+      const row = this.rows[this.active];
+      const { mean: mean2, ratio } = this.series[this.active];
+      const [meanValue, ratioValue] = texts.map((text) => parseNumericAnswer(text));
+      row.meanOk ||= meanValue.ok && isClose(meanValue.value, mean2, 0);
+      row.ratioOk ||= ratioValue.ok && isClose(ratioValue.value, ratio, RATIO_TOLERANCE);
+      const wrong = [!row.meanOk && "\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22", !row.ratioOk && "\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19"].filter(Boolean);
+      this._emit(wrong.length > 0 ? { kind: "error", textTh: `${wrong.join("\u0E41\u0E25\u0E30")}\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01 \u0E15\u0E23\u0E27\u0E08\u0E01\u0E32\u0E23\u0E04\u0E33\u0E19\u0E27\u0E13\u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07` } : { kind: "ok", textTh: this._rowDoneTh() });
+    }
+    /** Demonstration: mark the painted dice in the tray and tell their number. */
+    demoShowCount() {
+      this._requireDemo();
+      if (!this.tray?.pending) return;
+      this.tray.highlight = true;
+      this._emit({ kind: "info", textTh: `\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 ${this._expectedCount()} \u0E25\u0E39\u0E01` });
+    }
+    /** Demonstration: record the throw in the tray without typing. */
+    demoRecord() {
+      this._requireDemo();
+      if (this.tray?.pending) this.record(String(this._expectedCount()));
+    }
+    /** Demonstration: finish the throws of this number of dice. */
+    demoFinishThrows() {
+      this._requireDemo();
+      if (this.active === null || this._rowThrown()) return;
+      this._finishRow(this.active);
+      this._emit({ kind: "ok", textTh: `\u0E17\u0E2D\u0E14 ${DICE_COUNTS[this.active]} \u0E25\u0E39\u0E01\u0E04\u0E23\u0E1A ${THROWS_PER_COUNT} \u0E04\u0E23\u0E31\u0E49\u0E07\u0E41\u0E25\u0E49\u0E27` });
+    }
+    /** Demonstration: show the next line of the calculation. */
+    demoNextLine() {
+      this._requireDemo();
+      if (!this._demoNextTh()) return;
+      this._showLines(this.active, this.rows[this.active].lines + 1);
+      this._emit();
+    }
+    /** Demonstration: show the whole calculation. */
+    demoAllLines() {
+      while (this._demoNextTh()) this.demoNextLine();
+    }
+    /** @private */
+    _begin(setNumber) {
+      this.series = setNumber === null ? null : runConstantActivity({ faces: 6, painted: PAINTED, setNumber });
+      this.rows = DICE_COUNTS.map(() => ({ loaded: false, recorded: 0, meanOk: false, ratioOk: false, lines: 0 }));
+      this.active = null;
+      this.tray = null;
+    }
+    /** @private */
+    _rowDone(index) {
+      return this.rows[index].meanOk && this.rows[index].ratioOk;
+    }
+    /** @private */
+    _rowThrown() {
+      return this.active !== null && this.rows[this.active].recorded === THROWS_PER_COUNT;
+    }
+    /** @private */
+    _rowDoneTh() {
+      const next = DICE_COUNTS[this.active + 1];
+      return next ? `\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07 \u0E15\u0E48\u0E2D\u0E44\u0E1B\u0E01\u0E14 "\u0E43\u0E2A\u0E48 ${next} \u0E25\u0E39\u0E01"` : "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07 \u0E04\u0E23\u0E1A\u0E17\u0E31\u0E49\u0E07 3 \u0E41\u0E16\u0E27\u0E41\u0E25\u0E49\u0E27 \u0E15\u0E2D\u0E1A\u0E04\u0E33\u0E16\u0E32\u0E21\u0E17\u0E49\u0E32\u0E22\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21\u0E44\u0E14\u0E49\u0E40\u0E25\u0E22";
+    }
+    /** @private */
+    _canLoad(index) {
+      return this.series !== null && !this.rows[index].loaded && (index === 0 || this._rowDone(index - 1));
+    }
+    /** @private */
+    _canThrow() {
+      return this.active !== null && !this._rowThrown() && !this.tray?.pending;
+    }
+    /** @private */
+    _expectedCount() {
+      return this.series[this.tray.row].throws[this.tray.index];
+    }
+    /** @private */
+    _recordNow() {
+      this.rows[this.active].recorded += 1;
+      this.tray.pending = false;
+      this.tray.highlight = true;
+    }
+    /** @private */
+    _finishRow(index) {
+      Object.assign(this.rows[index], { loaded: true, recorded: THROWS_PER_COUNT });
+      this.active = index;
+      this.tray = { row: index, index: THROWS_PER_COUNT - 1, pending: false, wrong: 0, highlight: true };
+    }
+    /** @private */
+    _showLines(index, lines) {
+      Object.assign(this.rows[index], { lines, meanOk: lines >= 2, ratioOk: lines >= 3 });
+    }
+    /** @private */
+    _practicalDone() {
+      const [first] = this.rows;
+      return [
+        first.loaded,
+        first.recorded >= 1,
+        first.recorded === THROWS_PER_COUNT && first.meanOk,
+        first.ratioOk,
+        this._rowDone(1) && this._rowDone(2)
+      ];
+    }
+    /** @private */
+    _fillBefore(step) {
+      if (step >= 2) {
+        this.rows[0].loaded = true;
+        this.active = 0;
+      }
+      if (step >= 3) {
+        this.tray = { row: 0, index: 0, pending: true, wrong: 0, highlight: true };
+        this._recordNow();
+      }
+      if (step >= 4) {
+        this._finishRow(0);
+        this._showLines(0, step === 4 ? 2 : LINE_COUNT);
+      }
+      if (step >= 6) {
+        for (const index of [1, 2]) {
+          this._finishRow(index);
+          this._showLines(index, LINE_COUNT);
+        }
+      }
+    }
+    /** @private The calculation of the active row, line by line. */
+    _lines() {
+      const { dice, throws, mean: mean2, ratio } = this.series[this.active];
+      const sum = total(throws);
+      return [
+        `\u0E1C\u0E25\u0E23\u0E27\u0E21 = ${throws.join(" + ")} = ${sum} \u0E25\u0E39\u0E01`,
+        `\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 = \u0E1C\u0E25\u0E23\u0E27\u0E21 \xF7 \u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07 = ${sum} \xF7 ${THROWS_PER_COUNT} = ${mean2.toFixed(1)} \u0E25\u0E39\u0E01`,
+        `\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19 = \u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 \xF7 \u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14 = ${mean2.toFixed(1)} \xF7 ${dice} = ${ratio.toFixed(3)}`
+      ];
+    }
+    /** @private */
+    _demoNextTh() {
+      return this._rowThrown() && this.rows[this.active].lines < LINE_COUNT ? "\u0E41\u0E2A\u0E14\u0E07\u0E27\u0E34\u0E18\u0E35\u0E04\u0E33\u0E19\u0E27\u0E13\u0E1A\u0E23\u0E23\u0E17\u0E31\u0E14\u0E16\u0E31\u0E14\u0E44\u0E1B" : null;
+    }
+    /** @private */
+    _tableRows() {
+      return DICE_COUNTS.map((dice, i) => {
+        const { recorded, meanOk, ratioOk } = this.rows[i];
+        const result = this.series?.[i];
+        const counts = Array.from({ length: THROWS_PER_COUNT }, (_, k) => k < recorded ? String(result.throws[k]) : "\u2013");
+        const sum = recorded === THROWS_PER_COUNT ? String(total(result.throws)) : "\u2013";
+        return [String(dice), ...counts, sum, meanOk ? result.mean.toFixed(1) : "\u2013", ratioOk ? result.ratio.toFixed(3) : "\u2013"];
+      });
+    }
+    /** @private */
+    _tray() {
+      if (!this.tray) {
+        const captionTh = this.active === null ? "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E25\u0E07\u0E01\u0E25\u0E48\u0E2D\u0E07" : `\u0E43\u0E19\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E21\u0E35 ${DICE_COUNTS[this.active]} \u0E25\u0E39\u0E01 \u0E01\u0E14\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C`;
+        return { diceUp: null, painted: PAINTED, highlight: false, captionTh };
+      }
+      const { row, index, highlight } = this.tray;
+      return {
+        diceUp: this.series[row].diceUp[index],
+        painted: PAINTED,
+        highlight,
+        captionTh: `\u0E17\u0E2D\u0E14 ${DICE_COUNTS[row]} \u0E25\u0E39\u0E01 \xB7 \u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${index + 1} \u0E08\u0E32\u0E01 ${THROWS_PER_COUNT}`
+      };
+    }
+    /** @private */
+    _forms() {
+      if (this.demo || !this._rowThrown()) return [];
+      const dice = DICE_COUNTS[this.active];
+      const { meanOk, ratioOk } = this.rows[this.active];
+      const { mean: mean2, ratio } = this.series[this.active];
+      return [{
+        id: "row",
+        titleTh: `\u0E04\u0E33\u0E19\u0E27\u0E13\u0E1C\u0E25\u0E02\u0E2D\u0E07\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14 ${dice} \u0E25\u0E39\u0E01`,
+        hintTh: "\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 = \u0E1C\u0E25\u0E23\u0E27\u0E21 \xF7 5 \u0E41\u0E25\u0E30\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19 = \u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 \xF7 \u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14 \u0E15\u0E2D\u0E1A\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E28\u0E19\u0E34\u0E22\u0E21\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22 2 \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07",
+        done: meanOk && ratioOk,
+        fields: [
+          { id: `mean-${dice}`, labelTh: "\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 (\u0E25\u0E39\u0E01)", value: meanOk ? mean2.toFixed(1) : null },
+          { id: `ratio-${dice}`, labelTh: "\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19", value: ratioOk ? ratio.toFixed(3) : null }
+        ]
+      }];
+    }
+    /** @private */
+    _detail() {
+      return {
+        parts: [],
+        boxes: DICE_COUNTS.map((count, i) => ({ id: String(count), labelTh: `\u0E43\u0E2A\u0E48 ${count} \u0E25\u0E39\u0E01`, enabled: this._canLoad(i), selected: i === this.active })),
+        canThrow: this._canThrow(),
+        entryTh: this.tray?.pending ? "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35" : null,
+        tray: this._tray(),
+        forms: this._forms(),
+        table: {
+          captionTh: "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E41\u0E15\u0E48\u0E25\u0E30\u0E04\u0E23\u0E31\u0E49\u0E07 \u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 \u0E41\u0E25\u0E30\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19",
+          headers: ["\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01", ...Array.from({ length: THROWS_PER_COUNT }, (_, i) => `\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${i + 1}`), "\u0E1C\u0E25\u0E23\u0E27\u0E21", "\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22", "\u0E2D\u0E31\u0E15\u0E23\u0E32\u0E2A\u0E48\u0E27\u0E19"],
+          rows: this._tableRows()
+        },
+        graph: null,
+        graphTh: "",
+        demoLines: this.demo && this._rowThrown() ? this._lines().slice(0, this.rows[this.active].lines) : [],
+        demoNextTh: this.demo ? this._demoNextTh() : null,
+        demoCanFinish: this.demo && this.active !== null && !this._rowThrown()
+      };
+    }
+  };
+
+  // src/application/half-life-activity.js
+  var MEANS_TO_CALCULATE = 3;
+  var MEAN_TOLERANCE = 0.05;
+  var READING_TOLERANCE = 1;
+  var PARTS = Object.freeze([
+    Object.freeze({ id: "1", painted: 1, nameTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1", labelTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 1 (\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 1 \u0E2B\u0E19\u0E49\u0E32)" }),
+    Object.freeze({ id: "2", painted: 2, nameTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2", labelTh: "\u0E15\u0E2D\u0E19\u0E17\u0E35\u0E48 2 (\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 2 \u0E2B\u0E19\u0E49\u0E32)" })
+  ]);
+  function partIndex(id) {
+    const index = PARTS.findIndex((part) => part.id === String(id));
+    if (index < 0) throw new RangeError(`Unknown part: ${String(id)}`);
+    return index;
+  }
+  var HalfLifeActivity = class extends LabActivity {
+    constructor(options) {
+      super(ACTIVITY_20_2, options);
+    }
+    get startMessageTh() {
+      return `\u0E01\u0E14 "${PARTS[0].nameTh}: \u0E43\u0E2A\u0E48 ${HALF_LIFE_DICE} \u0E25\u0E39\u0E01" \u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E40\u0E23\u0E34\u0E48\u0E21\u0E02\u0E31\u0E49\u0E19\u0E17\u0E35\u0E48 1`;
+    }
+    /** @param {string} id - '1' or '2'; part 2 opens when part 1 is finished. @throws {RangeError} */
+    loadBox(id) {
+      const index = partIndex(id);
+      if (!this._canLoad(index)) return;
+      this.parts[index].loaded = true;
+      this._show(index);
+      this._emit({ kind: "info", textTh: `\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 ${PARTS[index].painted} \u0E2B\u0E19\u0E49\u0E32 ${HALF_LIFE_DICE} \u0E25\u0E39\u0E01\u0E41\u0E25\u0E49\u0E27 \u0E01\u0E14 "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C"` });
+    }
+    /** Look at the table of one part. @param {string} id @throws {RangeError} */
+    selectPart(id) {
+      const index = partIndex(id);
+      if (!this.parts[index].loaded || this.tray?.pending) return;
+      this._show(index);
+      this._emit();
+    }
+    throwDice() {
+      if (!this._canThrow()) return;
+      const round = this._round();
+      this.tray = { round, index: this._part().recorded[round], pending: true, wrong: 0, highlight: false };
+      if (round === 0) {
+        this._emit({ kind: "info", textTh: '\u0E04\u0E31\u0E14\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35\u0E2D\u0E2D\u0E01 \u0E19\u0E31\u0E1A\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D \u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E14 "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25"' });
+        return;
+      }
+      const { out, left } = this._trayCounts();
+      this._recordNow();
+      this._emit({ kind: "ok", textTh: `\u0E04\u0E31\u0E14\u0E2D\u0E2D\u0E01 ${out} \u0E25\u0E39\u0E01 \u0E40\u0E2B\u0E25\u0E37\u0E2D ${left} \u0E25\u0E39\u0E01 ${this._afterRecordTh()}` });
+    }
+    /** @param {string} text - The learner's count of the dice that are left. */
+    record(text) {
+      if (!this.tray?.pending) return;
+      const { out, left } = this._trayCounts();
+      const parsed = parseNumericAnswer(text);
+      if (!parsed.ok || !Number.isInteger(parsed.value) || parsed.value < 0) {
+        this._emit({ kind: "error", textTh: "\u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E40\u0E1B\u0E47\u0E19\u0E08\u0E33\u0E19\u0E27\u0E19\u0E40\u0E15\u0E47\u0E21" });
+        return;
+      }
+      if (parsed.value !== left) {
+        this.tray.wrong += 1;
+        if (this.tray.wrong >= COUNTS_BEFORE_HINT) this.tray.highlight = true;
+        const hintTh = this.tray.highlight ? "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07 \u0E17\u0E33\u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E2B\u0E21\u0E32\u0E22\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E15\u0E49\u0E2D\u0E07\u0E04\u0E31\u0E14\u0E2D\u0E2D\u0E01\u0E43\u0E2B\u0E49\u0E41\u0E25\u0E49\u0E27 \u0E25\u0E2D\u0E07\u0E19\u0E31\u0E1A\u0E43\u0E2B\u0E21\u0E48" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E01\u0E31\u0E1A\u0E43\u0E19\u0E16\u0E32\u0E14 \u0E25\u0E2D\u0E07\u0E19\u0E31\u0E1A\u0E43\u0E2B\u0E21\u0E48\u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07";
+        this._emit({ kind: "error", textTh: parsed.value === out ? "\u0E19\u0E35\u0E48\u0E04\u0E37\u0E2D\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E04\u0E31\u0E14\u0E2D\u0E2D\u0E01 \u0E43\u0E2B\u0E49\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D" : hintTh });
+        return;
+      }
+      this._recordNow();
+      this._emit({ kind: "ok", textTh: `\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E41\u0E25\u0E49\u0E27: \u0E40\u0E2B\u0E25\u0E37\u0E2D ${left} \u0E25\u0E39\u0E01 ${this._afterRecordTh()}` });
+    }
+    /** @param {string} id - 'means' or 'readings'. @param {string[]} texts */
+    submitForm(id, texts) {
+      if (this.active === null) return;
+      const part = this._part();
+      const { means, readings } = this._result();
+      if (id === "means" && this._thrown(this.active)) {
+        this._check(part.meanOk, texts, (i) => means[i + 1], MEAN_TOLERANCE);
+        this._emit(this._formFeedback(part.meanOk, (i) => `\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${i + 1}`, "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07 \u0E40\u0E27\u0E47\u0E1A\u0E40\u0E15\u0E34\u0E21\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E43\u0E2B\u0E49\u0E41\u0E25\u0E49\u0E27 \u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E25\u0E07\u0E43\u0E19\u0E43\u0E1A\u0E07\u0E32\u0E19"));
+      } else if (id === "readings" && this._averaged(this.active)) {
+        this._check(part.readingOk, texts, (i) => readings[i].throws, READING_TOLERANCE);
+        const doneTh = this.active === 0 ? `\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07 \u0E14\u0E39\u0E01\u0E23\u0E32\u0E1F\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E02\u0E2D\u0E07\u0E15\u0E19\u0E40\u0E2D\u0E07 \u0E41\u0E25\u0E49\u0E27\u0E01\u0E14 "${PARTS[1].nameTh}: \u0E43\u0E2A\u0E48 ${HALF_LIFE_DICE} \u0E25\u0E39\u0E01"` : "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07 \u0E04\u0E23\u0E1A\u0E17\u0E31\u0E49\u0E07 2 \u0E15\u0E2D\u0E19\u0E41\u0E25\u0E49\u0E27 \u0E15\u0E2D\u0E1A\u0E04\u0E33\u0E16\u0E32\u0E21\u0E17\u0E49\u0E32\u0E22\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21\u0E44\u0E14\u0E49\u0E40\u0E25\u0E22";
+        this._emit(this._formFeedback(part.readingOk, (i) => `\u0E04\u0E48\u0E32\u0E17\u0E35\u0E48\u0E2D\u0E48\u0E32\u0E19\u0E40\u0E21\u0E37\u0E48\u0E2D\u0E40\u0E2B\u0E25\u0E37\u0E2D ${READING_LEVELS[i]} \u0E25\u0E39\u0E01`, doneTh));
+      }
+    }
+    /** Demonstration: mark the dice to take out and tell the numbers. */
+    demoShowCount() {
+      this._requireDemo();
+      if (!this.tray?.pending) return;
+      const { out, left } = this._trayCounts();
+      this.tray.highlight = true;
+      this._emit({ kind: "info", textTh: `\u0E04\u0E31\u0E14\u0E2D\u0E2D\u0E01 ${out} \u0E25\u0E39\u0E01 \u0E40\u0E2B\u0E25\u0E37\u0E2D ${left} \u0E25\u0E39\u0E01` });
+    }
+    /** Demonstration: record the throw in the tray without typing. */
+    demoRecord() {
+      this._requireDemo();
+      if (this.tray?.pending) this.record(String(this._trayCounts().left));
+    }
+    /** Demonstration: finish this round. */
+    demoFinishThrows() {
+      this._requireDemo();
+      if (this.active === null || this._thrown(this.active)) return;
+      const round = this._round();
+      this._part().recorded[round] = this._throwCount();
+      this.tray = null;
+      this._emit({ kind: "ok", textTh: `\u0E08\u0E1A\u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${round + 1} \u0E41\u0E25\u0E49\u0E27` });
+    }
+    /** Demonstration: next line of the means, then the next point, then the next reading of the graph. */
+    demoNextLine() {
+      this._requireDemo();
+      if (!this._demoNextTh()) return;
+      const part = this._part();
+      if (!this._averaged(this.active)) {
+        part.meanOk[part.meanOk.indexOf(false)] = true;
+      } else if (part.points <= this._throwCount()) {
+        part.points += 1;
+      } else {
+        part.readingOk[part.readingOk.indexOf(false)] = true;
+      }
+      this._emit();
+    }
+    /** Demonstration: the rest of the means, or the rest of the points, or the rest of the readings. */
+    demoAllLines() {
+      const kind = this._demoNextTh();
+      while (kind && this._demoNextTh() === kind) this.demoNextLine();
+    }
+    /** @private */
+    _begin(setNumber) {
+      this.results = setNumber === null ? null : PARTS.map(({ painted }) => runHalfLifeActivity({ faces: 6, painted, setNumber }));
+      this.parts = PARTS.map(() => ({
+        loaded: false,
+        recorded: Array(ROUNDS).fill(0),
+        // throws recorded in each round
+        meanOk: Array(MEANS_TO_CALCULATE).fill(false),
+        readingOk: Array(READING_LEVELS.length).fill(false),
+        points: 0
+        // points drawn in a demonstration
+      }));
+      this.active = null;
+      this.tray = null;
+    }
+    /** @private */
+    _show(index) {
+      this.active = index;
+      this.tray = null;
+    }
+    /** @private */
+    _part() {
+      return this.parts[this.active];
+    }
+    /** @private */
+    _result() {
+      return this.results[this.active];
+    }
+    /** @private Throws per round of a part. */
+    _throwCount(index = this.active) {
+      return this.results[index].means.length - 1;
+    }
+    /** @private Index of the round that is being thrown; −1 when all rounds are finished. */
+    _round() {
+      return this._part().recorded.findIndex((count) => count < this._throwCount());
+    }
+    /** @private */
+    _thrown(index) {
+      return this.results !== null && this.parts[index].recorded.every((count) => count === this._throwCount(index));
+    }
+    /** @private */
+    _averaged(index) {
+      return this._thrown(index) && this.parts[index].meanOk.every(Boolean);
+    }
+    /** @private */
+    _partDone(index) {
+      return this._averaged(index) && this.parts[index].readingOk.every(Boolean);
+    }
+    /** @private */
+    _canLoad(index) {
+      return this.results !== null && !this.parts[index].loaded && (index === 0 || this._partDone(index - 1));
+    }
+    /** @private */
+    _canThrow() {
+      return this.active !== null && !this._thrown(this.active) && !this.tray?.pending;
+    }
+    /** @private */
+    _trayDice() {
+      return this._result().diceUp[this.tray.round][this.tray.index];
+    }
+    /** @private */
+    _trayCounts() {
+      const dice = this._trayDice();
+      const out = countPainted(dice, PARTS[this.active].painted);
+      return { out, left: dice.length - out };
+    }
+    /** @private When no die is left, the rest of the round is zero. */
+    _recordNow() {
+      const { recorded } = this._part();
+      recorded[this.tray.round] = this._trayCounts().left === 0 ? this._throwCount() : recorded[this.tray.round] + 1;
+      this.tray.pending = false;
+      this.tray.highlight = true;
+    }
+    /** @private */
+    _afterRecordTh() {
+      if (this._part().recorded[this.tray.round] < this._throwCount()) return "\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E15\u0E48\u0E2D";
+      if (this._thrown(this.active)) return `\u0E04\u0E23\u0E1A ${ROUNDS} \u0E23\u0E2D\u0E1A\u0E41\u0E25\u0E49\u0E27 \u0E2B\u0E32\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22`;
+      return `\u0E08\u0E1A\u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${this.tray.round + 1} \u0E43\u0E2A\u0E48\u0E01\u0E25\u0E31\u0E1A\u0E04\u0E23\u0E1A ${HALF_LIFE_DICE} \u0E25\u0E39\u0E01\u0E41\u0E25\u0E49\u0E27\u0E40\u0E23\u0E34\u0E48\u0E21\u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${this.tray.round + 2}`;
+    }
+    /** @private */
+    _check(flags, texts, expectedAt, tolerance) {
+      flags.forEach((ok, i) => {
+        const parsed = parseNumericAnswer(texts[i]);
+        flags[i] = ok || parsed.ok && isClose(parsed.value, expectedAt(i), tolerance);
+      });
+    }
+    /** @private */
+    _formFeedback(flags, nameTh, doneTh) {
+      const wrong = flags.flatMap((ok, i) => ok ? [] : [nameTh(i)]);
+      return wrong.length > 0 ? { kind: "error", textTh: `${wrong.join(", ")} \u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01 \u0E15\u0E23\u0E27\u0E08\u0E2D\u0E35\u0E01\u0E04\u0E23\u0E31\u0E49\u0E07` } : { kind: "ok", textTh: doneTh };
+    }
+    /** @private */
+    _practicalDone() {
+      const [first] = this.parts;
+      return [
+        first.loaded,
+        this.results !== null && first.recorded[0] === this._throwCount(0),
+        this._averaged(0),
+        this._partDone(0),
+        this._partDone(1)
+      ];
+    }
+    /** @private */
+    _fillPart(index, { averaged, read }) {
+      const part = this.parts[index];
+      part.loaded = true;
+      part.recorded.fill(this._throwCount(index));
+      part.meanOk.fill(averaged);
+      part.readingOk.fill(read);
+      part.points = read ? this._throwCount(index) + 1 : 0;
+      this.active = index;
+    }
+    /** @private */
+    _fillBefore(step) {
+      if (step >= 2) {
+        this.parts[0].loaded = true;
+        this.active = 0;
+      }
+      if (step >= 3) this.parts[0].recorded[0] = this._throwCount(0);
+      if (step >= 4) this._fillPart(0, { averaged: true, read: step >= 5 });
+      if (step >= 6) this._fillPart(1, { averaged: true, read: true });
+    }
+    /** @private */
+    _demoNextTh() {
+      if (this.active === null || !this._thrown(this.active)) return null;
+      if (!this._averaged(this.active)) return "\u0E41\u0E2A\u0E14\u0E07\u0E27\u0E34\u0E18\u0E35\u0E04\u0E33\u0E19\u0E27\u0E13\u0E1A\u0E23\u0E23\u0E17\u0E31\u0E14\u0E16\u0E31\u0E14\u0E44\u0E1B";
+      if (this._part().points <= this._throwCount()) return "\u0E25\u0E07\u0E08\u0E38\u0E14\u0E16\u0E31\u0E14\u0E44\u0E1B\u0E1A\u0E19\u0E01\u0E23\u0E32\u0E1F";
+      return this._part().readingOk.includes(false) ? "\u0E2D\u0E48\u0E32\u0E19\u0E04\u0E48\u0E32\u0E16\u0E31\u0E14\u0E44\u0E1B\u0E08\u0E32\u0E01\u0E01\u0E23\u0E32\u0E1F" : null;
+    }
+    /** @private The graphs that may be seen. A learner sees a part after reading their own graph. */
+    _graph() {
+      const series = PARTS.flatMap((part, i) => {
+        const { points, readingOk } = this.parts[i];
+        const fullGraph = this._partDone(i) ? this._throwCount(i) + 1 : 0;
+        const shown = this.demo ? points : fullGraph;
+        if (shown === 0) return [];
+        const { means, readings } = this.results[i];
+        return [{ id: part.id, labelTh: part.labelTh, means: means.slice(0, shown), readings: readings.filter((_, k) => readingOk[k]) }];
+      });
+      return series.length > 0 ? { start: HALF_LIFE_DICE, series } : null;
+    }
+    /** @private Throws needed for each halving, for the parts whose graph has been read. */
+    _halvingsTh() {
+      return PARTS.flatMap((part, i) => {
+        if (!this._partDone(i)) return [];
+        const [at20, at10, at5] = this.results[i].readings.map((reading) => reading.throws);
+        return [`${part.nameTh}: \u0E08\u0E32\u0E01 40 \u0E40\u0E2B\u0E25\u0E37\u0E2D 20 \u0E25\u0E39\u0E01\u0E43\u0E0A\u0E49 ${at20.toFixed(1)} \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E08\u0E32\u0E01 20 \u0E40\u0E2B\u0E25\u0E37\u0E2D 10 \u0E25\u0E39\u0E01\u0E43\u0E0A\u0E49 ${(at10 - at20).toFixed(1)} \u0E04\u0E23\u0E31\u0E49\u0E07 \u0E41\u0E25\u0E30\u0E08\u0E32\u0E01 10 \u0E40\u0E2B\u0E25\u0E37\u0E2D 5 \u0E25\u0E39\u0E01\u0E43\u0E0A\u0E49 ${(at5 - at10).toFixed(1)} \u0E04\u0E23\u0E31\u0E49\u0E07`];
+      }).join(" \xB7 ");
+    }
+    /** @private */
+    _demoLines() {
+      const { meanOk, readingOk } = this._part();
+      const { rounds, means, readings } = this._result();
+      return [
+        ...meanOk.flatMap((ok, i) => ok ? [`\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${i + 1}: (${rounds.map((round) => round[i + 1]).join(" + ")}) \xF7 ${ROUNDS} = ${means[i + 1].toFixed(1)} \u0E25\u0E39\u0E01`] : []),
+        ...readings.flatMap(({ level, throws }, i) => readingOk[i] ? [`\u0E40\u0E2B\u0E25\u0E37\u0E2D ${level} \u0E25\u0E39\u0E01: \u0E25\u0E32\u0E01\u0E40\u0E2A\u0E49\u0E19\u0E41\u0E19\u0E27\u0E19\u0E2D\u0E19\u0E08\u0E32\u0E01 ${level} \u0E44\u0E1B\u0E1E\u0E1A\u0E01\u0E23\u0E32\u0E1F \u0E41\u0E25\u0E49\u0E27\u0E25\u0E32\u0E01\u0E25\u0E07\u0E41\u0E01\u0E19\u0E19\u0E2D\u0E19 \u0E2D\u0E48\u0E32\u0E19\u0E44\u0E14\u0E49\u0E1B\u0E23\u0E30\u0E21\u0E32\u0E13 ${throws.toFixed(1)} \u0E04\u0E23\u0E31\u0E49\u0E07`] : [])
+      ];
+    }
+    /** @private */
+    _tableRows() {
+      if (this.active === null) return [["0", ...Array(ROUNDS).fill(String(HALF_LIFE_DICE)), HALF_LIFE_DICE.toFixed(1)]];
+      const { recorded, meanOk } = this._part();
+      const { rounds, means } = this._result();
+      const averaged = this._averaged(this.active);
+      return means.map((mean2, k) => [
+        String(k),
+        ...rounds.map((round, r) => k <= recorded[r] ? String(round[k]) : "\u2013"),
+        k === 0 || averaged || meanOk[k - 1] ? mean2.toFixed(1) : "\u2013"
+      ]);
+    }
+    /** @private */
+    _captionTh() {
+      if (this.active === null) return "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E43\u0E2A\u0E48\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E25\u0E07\u0E01\u0E25\u0E48\u0E2D\u0E07";
+      const { nameTh } = PARTS[this.active];
+      if (this.tray) return `${nameTh} \xB7 \u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${this.tray.round + 1} \xB7 \u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${this.tray.index + 1} \u0E08\u0E32\u0E01 ${this._throwCount()}`;
+      const round = this._round();
+      if (round < 0) return `${nameTh} \xB7 \u0E17\u0E2D\u0E14\u0E04\u0E23\u0E1A ${ROUNDS} \u0E23\u0E2D\u0E1A\u0E41\u0E25\u0E49\u0E27`;
+      return `${nameTh} \xB7 \u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${round + 1} \xB7 \u0E43\u0E19\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E21\u0E35 ${this._result().rounds[round][this._part().recorded[round]]} \u0E25\u0E39\u0E01 \u0E01\u0E14\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C`;
+    }
+    /** @private */
+    _forms() {
+      if (this.demo || this.active === null || !this._thrown(this.active)) return [];
+      const { meanOk, readingOk } = this._part();
+      const { rounds, means, readings } = this._result();
+      const { id, nameTh } = PARTS[this.active];
+      const forms = [{
+        id: "means",
+        titleTh: `${nameTh}: \u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D`,
+        hintTh: "\u0E23\u0E27\u0E21\u0E1C\u0E25\u0E17\u0E31\u0E49\u0E07 3 \u0E23\u0E2D\u0E1A\u0E41\u0E25\u0E49\u0E27\u0E2B\u0E32\u0E23\u0E14\u0E49\u0E27\u0E22 3 \u0E15\u0E2D\u0E1A\u0E17\u0E28\u0E19\u0E34\u0E22\u0E21\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22 1 \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07",
+        done: this._averaged(this.active),
+        fields: meanOk.map((ok, i) => ({
+          id: `mean-${id}-${i + 1}`,
+          labelTh: `\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 ${i + 1} (${rounds.map((round) => round[i + 1]).join(", ")})`,
+          value: ok ? means[i + 1].toFixed(1) : null
+        }))
+      }];
+      if (this._averaged(this.active)) {
+        forms.push({
+          id: "readings",
+          titleTh: `${nameTh}: \u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E2D\u0E48\u0E32\u0E19\u0E08\u0E32\u0E01\u0E01\u0E23\u0E32\u0E1F\u0E43\u0E19\u0E43\u0E1A\u0E07\u0E32\u0E19`,
+          hintTh: `\u0E40\u0E02\u0E35\u0E22\u0E19\u0E01\u0E23\u0E32\u0E1F\u0E08\u0E32\u0E01\u0E15\u0E32\u0E23\u0E32\u0E07\u0E25\u0E07\u0E43\u0E19\u0E43\u0E1A\u0E07\u0E32\u0E19\u0E01\u0E48\u0E2D\u0E19 \u0E41\u0E25\u0E49\u0E27\u0E2D\u0E48\u0E32\u0E19\u0E08\u0E32\u0E01\u0E40\u0E2A\u0E49\u0E19\u0E01\u0E23\u0E32\u0E1F \u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19\u0E44\u0E14\u0E49\u0E44\u0E21\u0E48\u0E40\u0E01\u0E34\u0E19 ${READING_TOLERANCE} \u0E04\u0E23\u0E31\u0E49\u0E07`,
+          done: this._partDone(this.active),
+          fields: readingOk.map((ok, i) => ({
+            id: `reading-${id}-${READING_LEVELS[i]}`,
+            labelTh: `\u0E40\u0E2B\u0E25\u0E37\u0E2D ${READING_LEVELS[i]} \u0E25\u0E39\u0E01 (\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48)`,
+            value: ok ? readings[i].throws.toFixed(1) : null
+          }))
+        });
+      }
+      return forms;
+    }
+    /** @private */
+    _detail() {
+      const shown = PARTS[this.active ?? 0];
+      return {
+        parts: PARTS.map((part, i) => ({ id: part.id, labelTh: part.labelTh, enabled: this.parts[i].loaded && !this.tray?.pending, selected: part === shown })),
+        boxes: PARTS.map((part, i) => ({ id: part.id, labelTh: `${part.nameTh}: \u0E43\u0E2A\u0E48 ${HALF_LIFE_DICE} \u0E25\u0E39\u0E01`, enabled: this._canLoad(i), selected: i === this.active })),
+        canThrow: this._canThrow(),
+        entryTh: this.tray?.pending ? "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D" : null,
+        tray: { diceUp: this.tray ? this._trayDice() : null, painted: shown.painted, highlight: this.tray?.highlight ?? false, captionTh: this._captionTh() },
+        forms: this._forms(),
+        table: {
+          captionTh: `${shown.labelTh}: \u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E2B\u0E25\u0E31\u0E07\u0E17\u0E2D\u0E14\u0E41\u0E15\u0E48\u0E25\u0E30\u0E04\u0E23\u0E31\u0E49\u0E07`,
+          headers: ["\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14", ...Array.from({ length: ROUNDS }, (_, i) => `\u0E23\u0E2D\u0E1A\u0E17\u0E35\u0E48 ${i + 1}`), "\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D"],
+          rows: this._tableRows()
+        },
+        graph: this._graph(),
+        graphTh: this._halvingsTh(),
+        demoLines: this.demo && this.active !== null ? this._demoLines() : [],
+        demoNextTh: this.demo ? this._demoNextTh() : null,
+        demoCanFinish: this.demo && this.active !== null && !this._thrown(this.active)
+      };
+    }
+  };
+
+  // src/adapters/ui/dice-activity-ui.js
+  var CARD_PARTS = Object.freeze([
+    "teacher-toggle",
+    "teacher-panel",
+    "teacher-pin",
+    "teacher-unlock",
+    "teacher-cancel",
+    "teacher-error",
+    "demo",
+    "demo-step",
+    "demo-prev",
+    "demo-next",
+    "demo-new",
+    "demo-exit",
+    "demo-room",
+    "demo-roll",
+    "demo-inspect",
+    "demo-owner",
+    "demo-error",
+    "progress",
+    "progress-label",
+    "progress-track",
+    "progress-bar",
+    "steps-toggle",
+    "steps",
+    "identity",
+    "room",
+    "roll",
+    "start",
+    "identity-error",
+    "owner",
+    "owner-label",
+    "restart",
+    "restart-confirm",
+    "restart-yes",
+    "restart-no",
+    "work",
+    "boxes",
+    "throw",
+    "entry",
+    "entry-label",
+    "count",
+    "record",
+    "demo-show",
+    "demo-record",
+    "demo-finish",
+    "tray",
+    "feedback",
+    "forms",
+    "lines",
+    "line-list",
+    "line-next",
+    "line-all",
+    "graph-box",
+    "graph",
+    "graph-text",
+    "parts",
+    "table-caption",
+    "table-head",
+    "table-body",
+    "questions"
+  ]);
+  var CARDS = Object.freeze([
+    Object.freeze({ prefix: "sim01a", Activity: ConstantActivity }),
+    Object.freeze({ prefix: "sim01b", Activity: HalfLifeActivity })
+  ]);
+  var BUTTON = "min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
+  var BUTTON_PLAIN = `${BUTTON} bg-white text-slate-700 border border-slate-300 hover:bg-slate-100`;
+  var BUTTON_SELECTED = `${BUTTON} bg-cyan-50 text-cyan-900 border-2 border-cyan-600`;
+  var INPUT = "min-h-[44px] w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900";
+  var FEEDBACK_STYLES = Object.freeze({
+    info: "border-cyan-500 bg-cyan-50 text-cyan-950",
+    ok: "border-emerald-600 bg-emerald-50 text-emerald-950",
+    error: "border-rose-600 bg-rose-50 text-rose-950"
+  });
+  var STEP_STYLES = Object.freeze({
+    done: { box: "bg-emerald-50 border-emerald-300", badge: "bg-emerald-700 text-white" },
+    current: { box: "bg-indigo-50 border-indigo-500 ring-1 ring-indigo-300", badge: "bg-indigo-600 text-white" },
+    waiting: { box: "bg-white border-slate-200", badge: "bg-slate-200 text-slate-700" }
+  });
+  function el2(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== void 0) node.textContent = text;
+    return node;
+  }
+  function button(className, text, onClick) {
+    const node = el2("button", className, text);
+    node.type = "button";
+    node.addEventListener("click", onClick);
+    return node;
+  }
+  function icon(name) {
+    const node = el2("i", `fa-solid ${name}`);
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+  var show = (node, visible) => node.classList.toggle("hidden", !visible);
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+  function describeTray({ diceUp, painted, captionTh }) {
+    if (!diceUp) return `\u0E16\u0E32\u0E14\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C: ${captionTh}`;
+    const tens = [];
+    for (let i = 0; i < diceUp.length; i += 10) {
+      const group = diceUp.slice(i, i + 10);
+      tens.push(`\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48 ${i + 1} \u0E16\u0E36\u0E07 ${i + group.length} \u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35 ${group.filter((face) => face < painted).length} \u0E25\u0E39\u0E01`);
+    }
+    return `\u0E16\u0E32\u0E14\u0E17\u0E2D\u0E14\u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C: ${captionTh} \xB7 ${tens.join(", ")}`;
+  }
+  function createPlot(canvas, Plotter, draw) {
+    try {
+      const renderer = new CanvasRenderer(canvas);
+      const plotter = new Plotter(renderer);
+      renderer.onResize = () => draw();
+      return plotter;
+    } catch (err) {
+      console.warn("[DiceActivity] Canvas is not available; showing text and tables only.", err);
+      return null;
+    }
+  }
+  var ActivityCard = class {
+    /**
+     * @param {Document} root
+     * @param {string} prefix
+     * @param {typeof ConstantActivity | typeof HalfLifeActivity} Activity
+     * @param {{ setTeacher: (on: boolean) => void, shareIdentity: (room: string, roll: string) => void }} actions
+     */
+    constructor(root, prefix, Activity, actions) {
+      this.prefix = prefix;
+      this.actions = actions;
+      this.at = Object.fromEntries(CARD_PARTS.map((part) => [part, root.getElementById(`${prefix}-${part}`)]));
+      this.questionNodes = [];
+      this.formsKey = "";
+      this.trayKey = null;
+      this.teacherOn = false;
+      this.trayPlotter = createPlot(this.at.tray, DiceTrayPlotter, () => this.drawTray());
+      this.graphPlotter = createPlot(this.at.graph, HalfLifeGraphPlotter, () => this.drawGraph());
+      this.learner = new Activity();
+      this.demonstration = new Activity({ demo: true });
+      for (const activity2 of [this.learner, this.demonstration]) {
+        activity2.onUpdate = () => {
+          if (activity2 === this.activity) this.render();
+        };
+      }
+      this.buildQuestions();
+      this.bind();
+      this.render();
+    }
+    get activity() {
+      return this.teacherOn ? this.demonstration : this.learner;
+    }
+    get snapshot() {
+      return this.activity.getSnapshot();
+    }
+    /**
+     * The default action is stopped because `action` may move the focus to a button, and the browser would
+     * then press that button with the same key stroke.
+     * @param {HTMLElement} node @param {() => void} action
+     */
+    onEnter(node, action) {
+      node.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        action();
+      });
+    }
+    bind() {
+      const { at } = this;
+      const on = (part, action) => at[part].addEventListener("click", action);
+      on("steps-toggle", () => {
+        const open = at.steps.classList.contains("hidden");
+        show(at.steps, open);
+        at["steps-toggle"].setAttribute("aria-expanded", String(open));
+        at["steps-toggle"].textContent = open ? "\u0E0B\u0E48\u0E2D\u0E19\u0E02\u0E31\u0E49\u0E19\u0E15\u0E2D\u0E19" : "\u0E41\u0E2A\u0E14\u0E07\u0E02\u0E31\u0E49\u0E19\u0E15\u0E2D\u0E19";
+      });
+      const start = () => this.start();
+      on("start", start);
+      this.onEnter(at.room, start);
+      this.onEnter(at.roll, start);
+      on("restart", () => {
+        show(at["restart-confirm"], true);
+        at["restart-no"].focus();
+      });
+      on("restart-no", () => {
+        show(at["restart-confirm"], false);
+        at.restart.focus();
+      });
+      on("restart-yes", () => {
+        show(at["restart-confirm"], false);
+        this.learner.reset();
+        this.clearQuestions();
+        at.room.focus();
+      });
+      on("throw", () => {
+        this.activity.throwDice();
+        if (this.snapshot.entryTh && !this.teacherOn) at.count.focus({ preventScroll: true });
+      });
+      const record = () => {
+        this.activity.record(at.count.value);
+        if (this.snapshot.entryTh) at.count.select();
+        else this.focusAfterRecord();
+      };
+      on("record", record);
+      this.onEnter(at.count, record);
+      on("demo-show", () => this.demonstration.demoShowCount());
+      on("demo-record", () => {
+        this.demonstration.demoRecord();
+        this.focusAfterRecord();
+      });
+      on("demo-finish", () => this.demonstration.demoFinishThrows());
+      on("line-next", () => this.demonstration.demoNextLine());
+      on("line-all", () => this.demonstration.demoAllLines());
+      this.bindTeacher(on);
+    }
+    bindTeacher(on) {
+      const { at } = this;
+      const closePanel = () => {
+        show(at["teacher-panel"], false);
+        at["teacher-pin"].value = "";
+        at["teacher-toggle"].setAttribute("aria-expanded", "false");
+      };
+      on("teacher-toggle", () => {
+        if (this.teacherOn) {
+          this.actions.setTeacher(false);
+          return;
+        }
+        const open = at["teacher-panel"].classList.contains("hidden");
+        if (!open) {
+          closePanel();
+          return;
+        }
+        show(at["teacher-panel"], true);
+        show(at["teacher-error"], false);
+        at["teacher-toggle"].setAttribute("aria-expanded", "true");
+        at["teacher-pin"].focus();
+      });
+      on("teacher-cancel", () => {
+        closePanel();
+        at["teacher-toggle"].focus();
+      });
+      const unlock = () => {
+        if (!isTeacherPasscode(at["teacher-pin"].value)) {
+          show(at["teacher-error"], true);
+          at["teacher-pin"].select();
+          return;
+        }
+        closePanel();
+        this.actions.setTeacher(true);
+        at["demo-next"].focus({ preventScroll: true });
+      };
+      on("teacher-unlock", unlock);
+      this.onEnter(at["teacher-pin"], unlock);
+      const step = () => this.demonstration.getSnapshot().steps.find((item) => item.current).number;
+      on("demo-prev", () => this.demonstration.demoGoTo(Math.max(1, step() - 1)));
+      on("demo-next", () => this.demonstration.demoGoTo(Math.min(this.snapshot.steps.length, step() + 1)));
+      on("demo-new", () => {
+        show(at["demo-error"], false);
+        this.demonstration.demoOpen(nextDemoSet(this.demonstration.setNumber), "\u0E0A\u0E38\u0E14\u0E2A\u0E32\u0E18\u0E34\u0E15");
+      });
+      on("demo-exit", () => {
+        this.actions.setTeacher(false);
+        at["teacher-toggle"].focus({ preventScroll: true });
+      });
+      const inspect = () => {
+        const identity = parseIdentity(at["demo-room"].value, at["demo-roll"].value);
+        show(at["demo-error"], !identity.ok);
+        if (!identity.ok) {
+          at["demo-error"].textContent = identity.messageTh;
+          return;
+        }
+        this.demonstration.demoOpen(setNumberFor(identity), `\u0E40\u0E09\u0E25\u0E22\u0E02\u0E2D\u0E07\u0E2B\u0E49\u0E2D\u0E07 ${identity.room} \u0E40\u0E25\u0E02\u0E17\u0E35\u0E48 ${identity.roll}`);
+        this.demonstration.demoGoTo(this.snapshot.steps.length);
+      };
+      on("demo-inspect", inspect);
+      this.onEnter(at["demo-roll"], inspect);
+    }
+    /** Called for both cards when the passcode is accepted or the teacher mode is left. */
+    setTeacher(isOn) {
+      this.teacherOn = isOn;
+      this.render();
+    }
+    setIdentityText(room, roll) {
+      if (this.learner.getSnapshot().started) return;
+      this.at.room.value = room;
+      this.at.roll.value = roll;
+    }
+    start() {
+      const { room, roll } = this.at;
+      const error = this.at["identity-error"];
+      const identity = parseIdentity(room.value, roll.value);
+      show(error, !identity.ok);
+      room.setAttribute("aria-invalid", String(!identity.ok && identity.field === "room"));
+      roll.setAttribute("aria-invalid", String(!identity.ok && identity.field === "roll"));
+      if (!identity.ok) {
+        error.textContent = identity.messageTh;
+        (identity.field === "room" ? room : roll).focus();
+        return;
+      }
+      this.clearQuestions();
+      this.learner.start(identity);
+      this.actions.shareIdentity(room.value, roll.value);
+      this.at.boxes.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
+    }
+    /** After a throw is recorded its button is gone; go on with the next thing to do. */
+    focusAfterRecord() {
+      const next = this.at.throw.disabled ? this.at.forms.querySelector("input:not([readonly])") : this.at.throw;
+      next?.focus({ preventScroll: true });
+    }
+    render() {
+      if (!this.learner || !this.demonstration) return;
+      const { at, snapshot, teacherOn } = this;
+      const { progress, steps, feedback } = snapshot;
+      show(at.demo, teacherOn);
+      at["teacher-toggle"].setAttribute("aria-pressed", String(teacherOn));
+      at["teacher-toggle"].lastElementChild.textContent = teacherOn ? "\u0E2D\u0E2D\u0E01\u0E08\u0E32\u0E01\u0E42\u0E2B\u0E21\u0E14\u0E2A\u0E32\u0E18\u0E34\u0E15" : "\u0E42\u0E2B\u0E21\u0E14\u0E2A\u0E32\u0E18\u0E34\u0E15\u0E04\u0E23\u0E39";
+      show(at.identity, !teacherOn && !snapshot.started);
+      show(at.owner, !teacherOn && snapshot.started);
+      setText(at["owner-label"], snapshot.started ? `${snapshot.ownerTh} \xB7 \u0E1C\u0E25\u0E0A\u0E38\u0E14\u0E17\u0E35\u0E48 ${snapshot.setNumber}` : "");
+      show(at.work, snapshot.started);
+      show(at.progress, !teacherOn);
+      setText(at["progress-label"], `\u0E04\u0E27\u0E32\u0E21\u0E04\u0E37\u0E1A\u0E2B\u0E19\u0E49\u0E32: ${progress.completed} / ${progress.total} \u0E02\u0E31\u0E49\u0E19\u0E15\u0E2D\u0E19 (${progress.percent}%)`);
+      at["progress-track"].setAttribute("aria-valuenow", String(progress.percent));
+      at["progress-bar"].style.width = `${progress.percent}%`;
+      at.steps.replaceChildren(...steps.map((step) => this.stepNode(step)));
+      if (teacherOn) {
+        const current = steps.find((step) => step.current);
+        setText(at["demo-step"], `\u0E2A\u0E32\u0E18\u0E34\u0E15\u0E02\u0E31\u0E49\u0E19\u0E17\u0E35\u0E48 ${current.number} \u0E08\u0E32\u0E01 ${steps.length}: ${current.titleTh}`);
+        setText(at["demo-owner"], `${snapshot.ownerTh} \xB7 \u0E1C\u0E25\u0E0A\u0E38\u0E14\u0E17\u0E35\u0E48 ${snapshot.setNumber}`);
+        at["demo-prev"].disabled = current.number === 1;
+        at["demo-next"].disabled = current.number === steps.length;
+      }
+      this.renderControls(snapshot);
+      setText(at.feedback, feedback?.textTh ?? "");
+      at.feedback.className = `rounded-r-lg border-l-4 px-3 py-2 text-sm font-semibold ${FEEDBACK_STYLES[feedback?.kind ?? "info"]}${feedback ? "" : " hidden"}`;
+      show(at.forms, !teacherOn);
+      if (!teacherOn) this.renderForms(snapshot.forms);
+      show(at.lines, teacherOn && (snapshot.demoLines.length > 0 || snapshot.demoNextTh !== null));
+      at["line-list"].replaceChildren(...snapshot.demoLines.map((line) => el2("li", "", line)));
+      show(at["line-next"], snapshot.demoNextTh !== null);
+      show(at["line-all"], snapshot.demoNextTh !== null);
+      setText(at["line-next"], snapshot.demoNextTh ?? "");
+      this.renderTable(snapshot);
+      this.renderQuestions(snapshot);
+      show(at["graph-box"], snapshot.graph !== null);
+      setText(at["graph-text"], snapshot.graphTh);
+      at.graph.setAttribute("aria-label", `\u0E01\u0E23\u0E32\u0E1F\u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22\u0E02\u0E2D\u0E07\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E01\u0E31\u0E1A\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14 ${snapshot.graphTh}`.trim());
+      this.drawTray();
+      this.drawGraph();
+    }
+    drawTray() {
+      this.trayPlotter?.render(this.snapshot.tray);
+      this.at.tray.setAttribute("aria-label", describeTray(this.snapshot.tray));
+    }
+    drawGraph() {
+      if (this.snapshot.graph) this.graphPlotter?.render(this.snapshot.graph);
+    }
+    stepNode({ number, titleTh, instructionTh, done, current }) {
+      const style = done ? STEP_STYLES.done : current ? STEP_STYLES.current : STEP_STYLES.waiting;
+      const item = el2("li", `p-3 rounded-xl border flex items-start gap-2.5 min-w-0 ${style.box}`);
+      item.dataset.state = done ? "done" : current ? "current" : "waiting";
+      if (current) item.setAttribute("aria-current", "step");
+      const badge = el2("span", `w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${style.badge}`, done ? void 0 : String(number));
+      if (done) badge.append(icon("fa-check"), el2("span", "sr-only", `\u0E02\u0E31\u0E49\u0E19\u0E17\u0E35\u0E48 ${number} \u0E40\u0E2A\u0E23\u0E47\u0E08\u0E41\u0E25\u0E49\u0E27`));
+      const heading = el2("div", "text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap", titleTh);
+      if (current) heading.append(el2("span", "text-[11px] px-1.5 py-0.5 rounded bg-indigo-600 text-white", "\u0E02\u0E31\u0E49\u0E19\u0E1B\u0E31\u0E08\u0E08\u0E38\u0E1A\u0E31\u0E19"));
+      const text = el2("div", "min-w-0");
+      text.append(heading, el2("p", "text-xs text-slate-700 leading-relaxed mt-0.5", instructionTh));
+      item.append(badge, text);
+      return item;
+    }
+    renderControls({ boxes, canThrow, entryTh, tray, demoCanFinish }) {
+      const { at, teacherOn } = this;
+      const focusedBox = at.boxes.contains(document.activeElement);
+      at.boxes.replaceChildren(...boxes.map(({ id, labelTh, enabled, selected }) => {
+        const node = button(selected ? BUTTON_SELECTED : BUTTON_PLAIN, labelTh, () => this.activity.loadBox(id));
+        node.disabled = !enabled;
+        node.dataset.box = id;
+        if (selected) node.setAttribute("aria-current", "true");
+        return node;
+      }));
+      at.throw.disabled = !canThrow;
+      if (focusedBox && canThrow) at.throw.focus({ preventScroll: true });
+      show(at.entry, entryTh !== null && !teacherOn);
+      setText(at["entry-label"], entryTh ?? "");
+      if (!teacherOn && tray.diceUp !== this.trayKey) {
+        at.count.value = "";
+        this.trayKey = tray.diceUp;
+      }
+      show(at["demo-show"], teacherOn && entryTh !== null);
+      show(at["demo-record"], teacherOn && entryTh !== null);
+      show(at["demo-finish"], demoCanFinish);
+    }
+    /** The inputs are built again only when the set of forms changes, so typing is never lost. */
+    renderForms(forms) {
+      const key = forms.map((form) => form.fields.map((field) => field.id).join()).join("|");
+      if (key !== this.formsKey) {
+        this.formsKey = key;
+        this.at.forms.replaceChildren(...forms.map((form) => this.formNode(form)));
+      }
+      for (const form of forms) {
+        show(this.at.forms.querySelector(`[data-check="${form.id}"]`), !form.done);
+        for (const field of form.fields) {
+          const input = this.at.forms.querySelector(`#${this.prefix}-${field.id}`);
+          if (field.value === null || input.readOnly) continue;
+          input.value = field.value;
+          input.readOnly = true;
+          input.className = `${INPUT} !bg-emerald-50 !border-emerald-600 font-bold`;
+        }
+      }
+    }
+    formNode({ id, titleTh, hintTh, fields }) {
+      const box = el2("div", "rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3");
+      box.dataset.form = id;
+      const grid = el2("div", "grid grid-cols-1 sm:grid-cols-3 gap-3");
+      const inputs = fields.map((field) => {
+        const input = el2("input", INPUT);
+        Object.assign(input, { id: `${this.prefix}-${field.id}`, type: "text", inputMode: "decimal", autocomplete: "off", maxLength: 12 });
+        const label = el2("label", "block text-xs font-bold text-slate-800 mb-1", field.labelTh);
+        label.htmlFor = input.id;
+        const cell = el2("div", "min-w-0");
+        cell.append(label, input);
+        grid.append(cell);
+        return input;
+      });
+      const submit = () => this.activity.submitForm(id, inputs.map((input) => input.value));
+      for (const input of inputs) this.onEnter(input, submit);
+      const check = button(`${BUTTON} bg-indigo-600 hover:bg-indigo-700 text-white`, "\u0E15\u0E23\u0E27\u0E08\u0E04\u0E33\u0E15\u0E2D\u0E1A", submit);
+      check.dataset.check = id;
+      box.append(el2("h4", "text-sm font-bold text-indigo-950", titleTh), el2("p", "text-xs text-slate-700 leading-relaxed", hintTh), grid, check);
+      return box;
+    }
+    renderTable({ parts, table }) {
+      const { at } = this;
+      show(at.parts, parts.length > 0);
+      at.parts.replaceChildren(...parts.map(({ id, labelTh, enabled, selected }) => {
+        const node = button(selected ? BUTTON_SELECTED : BUTTON_PLAIN, labelTh, () => {
+          this.activity.selectPart(id);
+          this.at.parts.querySelector(`[data-part="${id}"]`).focus({ preventScroll: true });
+        });
+        node.dataset.part = id;
+        node.disabled = !enabled && !selected;
+        node.setAttribute("aria-pressed", String(selected));
+        return node;
+      }));
+      setText(at["table-caption"], table.captionTh);
+      const headerRow = el2("tr", "bg-slate-900 text-white");
+      headerRow.append(...table.headers.map((text) => {
+        const cell = el2("th", "px-3 py-2 font-bold whitespace-nowrap", text);
+        cell.scope = "col";
+        return cell;
+      }));
+      at["table-head"].replaceChildren(headerRow);
+      at["table-body"].replaceChildren(...table.rows.map((row) => {
+        const line = el2("tr");
+        line.append(...row.map((text, i) => {
+          const cell = el2(i === 0 ? "th" : "td", i === 0 ? "px-3 py-2 font-semibold text-slate-900" : "px-3 py-2 font-mono", text);
+          if (i === 0) cell.scope = "row";
+          return cell;
+        }));
+        return line;
+      }));
+    }
+    buildQuestions() {
+      this.questionNodes = this.snapshot.answers.map(({ questionTh }, i) => {
+        const box = el2("li", "rounded-xl border border-teal-200 bg-white p-4 space-y-2 min-w-0");
+        const label = el2("label", "block text-sm font-bold text-slate-900 leading-relaxed", `${i + 1}. ${questionTh}`);
+        const input = el2("textarea", `${INPUT} leading-relaxed`);
+        Object.assign(input, { id: `${this.prefix}-answer-${i + 1}`, rows: 2, maxLength: 600, placeholder: "\u0E1E\u0E34\u0E21\u0E1E\u0E4C\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E08\u0E32\u0E01\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E17\u0E2D\u0E14\u0E02\u0E2D\u0E07\u0E15\u0E19\u0E40\u0E2D\u0E07" });
+        label.htmlFor = input.id;
+        const status = el2("span", "text-xs text-slate-700");
+        const reveal = button(BUTTON_PLAIN, "", () => this.activity.toggleModelAnswer(i));
+        const row = el2("div", "flex flex-wrap items-center justify-between gap-2");
+        row.append(status, reveal);
+        const model = el2("p", "hidden rounded-lg bg-teal-50 border border-teal-200 p-3 text-sm text-slate-800 leading-relaxed");
+        model.setAttribute("role", "status");
+        input.addEventListener("input", () => this.learner.setAnswer(i, input.value));
+        box.append(label, input, row, model);
+        return { box, input, status, reveal, model };
+      });
+      this.at.questions.replaceChildren(...this.questionNodes.map((nodes) => nodes.box));
+    }
+    clearQuestions() {
+      for (const { input } of this.questionNodes) input.value = "";
+    }
+    renderQuestions({ answers, steps }) {
+      const practicalDone = steps.slice(0, -1).every((step) => step.done);
+      answers.forEach(({ length, ready, modelTh }, i) => {
+        const { input, status, reveal, model } = this.questionNodes[i];
+        show(input, !this.teacherOn);
+        show(status, !this.teacherOn);
+        const short = length < MIN_ANSWER_LENGTH;
+        const needsTh = [short && `\u0E40\u0E02\u0E35\u0E22\u0E19\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22 ${MIN_ANSWER_LENGTH} \u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23 (${length}/${MIN_ANSWER_LENGTH})`, !practicalDone && "\u0E17\u0E33\u0E02\u0E31\u0E49\u0E19\u0E17\u0E35\u0E48 1\u20135 \u0E43\u0E2B\u0E49\u0E04\u0E23\u0E1A"].filter(Boolean);
+        setText(status, ready ? "\u0E40\u0E17\u0E35\u0E22\u0E1A\u0E01\u0E31\u0E1A\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E44\u0E14\u0E49\u0E41\u0E25\u0E49\u0E27" : `${needsTh.join(" \u0E41\u0E25\u0E30")}\u0E01\u0E48\u0E2D\u0E19\u0E14\u0E39\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A`);
+        reveal.disabled = !ready;
+        reveal.setAttribute("aria-expanded", String(modelTh !== null));
+        setText(reveal, modelTh === null ? "\u0E14\u0E39\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A" : "\u0E0B\u0E48\u0E2D\u0E19\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A");
+        show(model, modelTh !== null);
+        setText(model, modelTh === null ? "" : `\u0E41\u0E19\u0E27\u0E04\u0E33\u0E15\u0E2D\u0E1A: ${modelTh}`);
+      });
+    }
+  };
+  var DiceActivityUIAdapter = class {
+    /**
+     * Wire the cards whose markup is present.
+     * @param {Document} [root=document]
+     * @returns {ActivityCard[]}
+     */
+    static init(root = document) {
+      const cards = [];
+      const actions = {
+        setTeacher: (isOn) => cards.forEach((card) => card.setTeacher(isOn)),
+        shareIdentity: (room, roll) => cards.forEach((card) => card.setIdentityText(room, roll))
+      };
+      for (const { prefix, Activity } of CARDS) {
+        if (root.getElementById(prefix)) cards.push(new ActivityCard(root, prefix, Activity, actions));
+      }
+      return cards;
+    }
+  };
+
+  // src/adapters/canvas/dice-lab-plotter.js
+  var COLORS3 = Object.freeze({
+    background: "#090D16",
+    panel: "#0f172a",
+    panelBorder: "#1e293b",
+    axis: "#cbd5e1",
+    tick: "#94a3b8",
+    grid: "rgba(148, 163, 184, 0.14)",
+    title: "#67e8f9",
+    point: "#22d3ee",
+    selected: "#fbbf24",
+    mean: "#f472b6",
+    labelBackground: "rgba(15, 23, 42, 0.92)"
+  });
+  var FONT_UI3 = "Prompt, Sarabun, sans-serif";
+  var FONT_MONO2 = "Fira Code, monospace";
+  function plotArea(width, height) {
+    const pad = width < 420 ? 8 : 14;
+    return { left: pad + 44, right: width - pad - 14, top: pad + 40, bottom: height - pad - 44 };
+  }
+  function tickStep(max, count) {
+    return [1, 2, 5, 10, 20, 50, 100].find((step) => max / step <= count) ?? 200;
+  }
+  var DiceLabPlotter = class {
+    /**
+     * @param {import('./canvas-renderer.js').CanvasRenderer} renderer
+     */
+    constructor(renderer) {
+      this.r = renderer;
+      this.ctx = renderer.ctx;
+    }
+    resize() {
+      this.r.resize();
+    }
+    destroy() {
+      this.r.destroy();
+    }
+    /**
+     * @param {object} snapshot - From `DiceLab.getSnapshot()`.
+     */
+    render(snapshot) {
+      const { width, height } = this.r;
+      const compact = width < 420;
+      const pad = compact ? 8 : 14;
+      const area = plotArea(width, height);
+      this.r.clear(COLORS3.background);
+      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS3.panel, stroke: COLORS3.panelBorder });
+      const title = snapshot.mode === "constant" ? "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E2B\u0E07\u0E32\u0E22\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E15\u0E49\u0E21\u0E2A\u0E35" : "\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01\u0E17\u0E35\u0E48\u0E40\u0E2B\u0E25\u0E37\u0E2D\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 3 \u0E23\u0E2D\u0E1A";
+      this.r.drawLabel(compact ? title : `${title} \xB7 ${snapshot.diceTh}`, pad + 10, pad + 15, {
+        font: `bold ${compact ? 11 : 12}px ${FONT_UI3}`,
+        color: COLORS3.title,
+        align: "left"
+      });
+      if (snapshot.mode === "constant") this.#drawConstant(snapshot, area, compact);
+      else this.#drawHalfLife(snapshot, area, compact);
+    }
+    /** Vertical axis from 0 to `max` with grid lines. @returns {(value: number) => number} value → y */
+    #drawVerticalAxis(area, max, step, compact) {
+      const { left, right, top, bottom } = area;
+      const toY = (value) => bottom - value / max * (bottom - top);
+      for (let value = 0; value <= max; value += step) {
+        const y = toY(value);
+        this.r.drawLine(left, y, right, y, COLORS3.grid, 1);
+        this.r.drawLine(left - 4, y, left, y, COLORS3.tick, 1);
+        this.r.drawLabel(String(value), left - 8, y, { font: `${compact ? 9.5 : 10.5}px ${FONT_MONO2}`, color: COLORS3.tick, align: "right" });
+      }
+      this.r.drawLine(left, bottom, right, bottom, COLORS3.axis, 1.2);
+      this.r.drawLine(left, bottom, left, top, COLORS3.axis, 1.2);
+      this.ctx.save();
+      this.ctx.translate(left - 32, (top + bottom) / 2);
+      this.ctx.rotate(-Math.PI / 2);
+      this.r.drawLabel("\u0E08\u0E33\u0E19\u0E27\u0E19\u0E25\u0E39\u0E01", 0, 0, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI3}`, color: COLORS3.tick });
+      this.ctx.restore();
+      return toY;
+    }
+    #drawConstant({ series, throwIndex }, area, compact) {
+      const { left, right, bottom } = area;
+      const highest = Math.max(...series.flatMap((row) => row.throws));
+      const step = tickStep(Math.max(highest, 1), 6);
+      const max = (Math.floor(highest / step) + 1) * step;
+      const toY = this.#drawVerticalAxis(area, max, step, compact);
+      const groupWidth = (right - left) / series.length;
+      series.forEach((row, g) => {
+        const start = left + g * groupWidth;
+        const slot = (groupWidth - 16) / row.throws.length;
+        row.throws.forEach((value, i) => {
+          const isSelected = i + 1 === throwIndex;
+          const x = start + 8 + i * slot;
+          const barWidth = Math.max(3, slot - (compact ? 3 : 8));
+          this.ctx.fillStyle = isSelected ? COLORS3.selected : COLORS3.point;
+          this.ctx.fillRect(x, toY(value), barWidth, bottom - toY(value));
+        });
+        const y = toY(row.mean);
+        this.r.drawLine(start + 4, y, start + groupWidth - 6, y, COLORS3.mean, 2, [5, 4]);
+        row.throws.forEach((value, i) => {
+          const isSelected = i + 1 === throwIndex;
+          if (compact && !isSelected) return;
+          const barWidth = Math.max(3, slot - (compact ? 3 : 8));
+          this.r.drawLabel(String(value), start + 8 + i * slot + barWidth / 2, toY(value) - 11, {
+            font: `bold ${compact ? 10 : 11}px ${FONT_MONO2}`,
+            color: isSelected ? COLORS3.selected : COLORS3.axis,
+            bgColor: COLORS3.labelBackground,
+            padding: 2
+          });
+        });
+        this.r.drawLabel(`\u0E17\u0E2D\u0E14 ${row.dice} \u0E25\u0E39\u0E01`, start + groupWidth / 2, bottom + 14, { font: `${compact ? 10 : 11.5}px ${FONT_UI3}`, color: COLORS3.axis });
+        this.r.drawLabel(`\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 ${row.mean.toFixed(1)}`, start + groupWidth / 2, bottom + 31, { font: `bold ${compact ? 10 : 11.5}px ${FONT_UI3}`, color: COLORS3.mean });
+        if (g > 0) this.r.drawLine(start, bottom, start, area.top, COLORS3.grid, 1);
+      });
+    }
+    #drawHalfLife({ halfLife: halfLife2, throwIndex }, area, compact) {
+      const { left, right, bottom } = area;
+      const { means, readings } = halfLife2;
+      const last = means.length - 1;
+      const toY = this.#drawVerticalAxis(area, means[0], 10, compact);
+      const toX = (k) => left + k / last * (right - left);
+      const step = tickStep(last, compact ? 7 : 12);
+      for (let k = 0; k <= last; k += step) {
+        const x2 = toX(k);
+        this.r.drawLine(x2, bottom, x2, area.top, COLORS3.grid, 1);
+        this.r.drawLine(x2, bottom, x2, bottom + 4, COLORS3.tick, 1);
+        this.r.drawLabel(String(k), x2, bottom + 14, { font: `${compact ? 9.5 : 10.5}px ${FONT_MONO2}`, color: COLORS3.tick });
+      }
+      this.r.drawLabel("\u0E08\u0E33\u0E19\u0E27\u0E19\u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48\u0E17\u0E2D\u0E14", (left + right) / 2, bottom + 31, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI3}`, color: COLORS3.tick });
+      readings.forEach(({ level, throws }) => {
+        if (throws === null) return;
+        const x2 = toX(throws);
+        const y2 = toY(level);
+        this.r.drawLine(left, y2, x2, y2, COLORS3.mean, 1.2, [4, 4]);
+        this.r.drawLine(x2, y2, x2, bottom, COLORS3.mean, 1.2, [4, 4]);
+      });
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.beginPath();
+      means.forEach((value, k) => k === 0 ? ctx.moveTo(toX(k), toY(value)) : ctx.lineTo(toX(k), toY(value)));
+      ctx.strokeStyle = COLORS3.point;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = COLORS3.point;
+      means.forEach((value, k) => {
+        ctx.beginPath();
+        ctx.arc(toX(k), toY(value), last > 25 ? 2.5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+      readings.forEach(({ level, throws }) => {
+        if (throws === null) return;
+        this.r.drawLabel(`${level} \u0E25\u0E39\u0E01: ${throws.toFixed(1)}`, toX(throws) + 8, toY(level) - 10, {
+          font: `bold ${compact ? 10 : 11.5}px ${FONT_UI3}`,
+          color: COLORS3.mean,
+          align: "left",
+          bgColor: COLORS3.labelBackground,
+          padding: 2
+        });
+      });
+      const x = toX(throwIndex);
+      const y = toY(means[throwIndex]);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS3.selected;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, 9.5, 0, Math.PI * 2);
+      ctx.strokeStyle = COLORS3.selected;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
   // src/adapters/ui/dice-lab-ui.js
   var READOUT_STYLES = Object.freeze([
     Object.freeze({ box: "rounded-xl bg-amber-50 border border-amber-300 p-3 min-w-0", label: "text-[11px] font-bold text-amber-800", value: "mt-0.5 text-sm md:text-base font-bold text-amber-950 break-words" }),
     Object.freeze({ box: "rounded-xl bg-cyan-50 border border-cyan-300 p-3 min-w-0", label: "text-[11px] font-bold text-cyan-800", value: "mt-0.5 text-sm md:text-base font-bold text-cyan-950 break-words" }),
     Object.freeze({ box: "rounded-xl bg-pink-50 border border-pink-300 p-3 min-w-0", label: "text-[11px] font-bold text-pink-800", value: "mt-0.5 text-sm md:text-base font-bold text-pink-950 break-words" })
   ]);
-  function el2(tag, className, text) {
+  function el3(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
@@ -1517,17 +3240,17 @@
   function showReadouts(host, readouts) {
     host.replaceChildren(...readouts.map((item, i) => {
       const style = READOUT_STYLES[i % READOUT_STYLES.length];
-      const box = el2("div", style.box);
-      const value = el2("dd", style.value, item.valueTh);
+      const box = el3("div", style.box);
+      const value = el3("dd", style.value, item.valueTh);
       value.dataset.sim01Value = item.id;
-      box.append(el2("dt", style.label, item.labelTh), value);
+      box.append(el3("dt", style.label, item.labelTh), value);
       return box;
     }));
   }
   function showTable(head, body, { headers, rows }) {
-    const headerRow = el2("tr", "bg-slate-900 text-white");
+    const headerRow = el3("tr", "bg-slate-900 text-white");
     headerRow.append(...headers.map((text) => {
-      const cell = el2("th", "p-3 font-bold", text);
+      const cell = el3("th", "p-3 font-bold", text);
       cell.scope = "col";
       return cell;
     }));
@@ -1535,7 +3258,7 @@
     body.replaceChildren(...rows.map((row) => {
       const line = document.createElement("tr");
       line.append(...row.map((text, i) => {
-        const cell = el2(i === 0 ? "th" : "td", i === 0 ? "p-3 font-semibold text-slate-900" : "p-3 font-mono", text);
+        const cell = el3(i === 0 ? "th" : "td", i === 0 ? "p-3 font-semibold text-slate-900" : "p-3 font-mono", text);
         if (i === 0) cell.scope = "row";
         return cell;
       }));
@@ -1544,7 +3267,7 @@
   }
   var DiceLabUIAdapter = class {
     /**
-     * Wire SIM01 if its markup is present.
+     * Wire the exploration if its markup is present.
      * @param {Document} [root=document]
      * @returns {DiceLab | null} The laboratory, or null when `#sim01` is absent.
      */
@@ -1607,7 +3330,7 @@
   };
 
   // src/adapters/canvas/radiation-plotter.js
-  var COLORS2 = Object.freeze({
+  var COLORS4 = Object.freeze({
     background: "#090D16",
     panel: "#0f172a",
     panelBorder: "#1e293b",
@@ -1630,8 +3353,8 @@
     metal: Object.freeze({ width: 14, color: "#94a3b8" }),
     lead: Object.freeze({ width: 40, color: "#475569" })
   });
-  var FONT_UI2 = "Prompt, Sarabun, sans-serif";
-  var FONT_MONO2 = "Fira Code, monospace";
+  var FONT_UI4 = "Prompt, Sarabun, sans-serif";
+  var FONT_MONO3 = "Fira Code, monospace";
   function pathEnd({ side, bending }, { centre, reach, top }) {
     return { x: centre + side * bending * reach, y: top };
   }
@@ -1656,11 +3379,11 @@
       const { width, height } = this.r;
       const compact = width < 420;
       const pad = compact ? 8 : 14;
-      this.r.clear(COLORS2.background);
-      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS2.panel, stroke: COLORS2.panelBorder });
+      this.r.clear(COLORS4.background);
+      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS4.panel, stroke: COLORS4.panelBorder });
       const title = snapshot.view === "deflection" ? "\u0E41\u0E19\u0E27\u0E01\u0E32\u0E23\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19\u0E17\u0E35\u0E48\u0E43\u0E19\u0E2A\u0E19\u0E32\u0E21\u0E41\u0E21\u0E48\u0E40\u0E2B\u0E25\u0E47\u0E01" : `\u0E01\u0E32\u0E23\u0E17\u0E30\u0E25\u0E38\u0E1C\u0E48\u0E32\u0E19${snapshot.barrierTh}`;
-      this.r.drawLabel(title, pad + 10, pad + 15, { font: `bold ${compact ? 11 : 12}px ${FONT_UI2}`, color: COLORS2.title, align: "left" });
-      this.r.drawLabel(compact ? "\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E2A\u0E40\u0E01\u0E25" : "\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E2A\u0E40\u0E01\u0E25\u0E08\u0E23\u0E34\u0E07", width - pad - 10, height - pad - 13, { font: `${compact ? 9.5 : 10.5}px ${FONT_UI2}`, color: COLORS2.axis, align: "right" });
+      this.r.drawLabel(title, pad + 10, pad + 15, { font: `bold ${compact ? 11 : 12}px ${FONT_UI4}`, color: COLORS4.title, align: "left" });
+      this.r.drawLabel(compact ? "\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E2A\u0E40\u0E01\u0E25" : "\u0E44\u0E21\u0E48\u0E15\u0E23\u0E07\u0E2A\u0E40\u0E01\u0E25\u0E08\u0E23\u0E34\u0E07", width - pad - 10, height - pad - 13, { font: `${compact ? 9.5 : 10.5}px ${FONT_UI4}`, color: COLORS4.axis, align: "right" });
       if (snapshot.view === "deflection") this.#drawDeflection(snapshot, pad, compact);
       else this.#drawPenetration(snapshot, pad, compact);
     }
@@ -1678,11 +3401,11 @@
     }
     #label(ray, isSelected, x, y, compact, align = "center") {
       this.r.drawLabel(`${ray.symbol} ${ray.nameTh}`, x, y, {
-        font: `bold ${compact ? 10 : 12}px ${FONT_UI2}`,
+        font: `bold ${compact ? 10 : 12}px ${FONT_UI4}`,
         color: RAY_STYLES[ray.id].color,
         align,
-        bgColor: COLORS2.labelBackground,
-        borderColor: isSelected ? COLORS2.selected : null,
+        bgColor: COLORS4.labelBackground,
+        borderColor: isSelected ? COLORS4.selected : null,
         padding: 3
       });
     }
@@ -1701,26 +3424,26 @@
         for (let c = 0; c < columns; c += 1) {
           const x = startX + c * gap;
           if (snapshot.field === "into") {
-            this.r.drawLine(x - 4, y - 4, x + 4, y + 4, COLORS2.field, 1.4);
-            this.r.drawLine(x - 4, y + 4, x + 4, y - 4, COLORS2.field, 1.4);
+            this.r.drawLine(x - 4, y - 4, x + 4, y + 4, COLORS4.field, 1.4);
+            this.r.drawLine(x - 4, y + 4, x + 4, y - 4, COLORS4.field, 1.4);
           } else {
             ctx.beginPath();
             ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-            ctx.fillStyle = COLORS2.field;
+            ctx.fillStyle = COLORS4.field;
             ctx.fill();
           }
         }
       }
-      this.r.drawRoundedRect(pad + 14, film - 8, width - 2 * pad - 28, 6, 3, { fill: COLORS2.film });
-      this.r.drawLabel("\u0E41\u0E1C\u0E48\u0E19\u0E1F\u0E34\u0E25\u0E4C\u0E21", pad + 16, film - 18, { font: `${compact ? 10 : 11}px ${FONT_UI2}`, color: COLORS2.axis, align: "left" });
+      this.r.drawRoundedRect(pad + 14, film - 8, width - 2 * pad - 28, 6, 3, { fill: COLORS4.film });
+      this.r.drawLabel("\u0E41\u0E1C\u0E48\u0E19\u0E1F\u0E34\u0E25\u0E4C\u0E21", pad + 16, film - 18, { font: `${compact ? 10 : 11}px ${FONT_UI4}`, color: COLORS4.axis, align: "left" });
       const box = { w: compact ? 92 : 120, h: 48 };
-      this.r.drawRoundedRect(centre - box.w / 2, slit, box.w, box.h, 6, { fill: COLORS2.lead, stroke: COLORS2.axis });
-      this.r.drawRoundedRect(centre - 4, slit - 1, 8, box.h / 2 + 2, 2, { fill: COLORS2.background });
+      this.r.drawRoundedRect(centre - box.w / 2, slit, box.w, box.h, 6, { fill: COLORS4.lead, stroke: COLORS4.axis });
+      this.r.drawRoundedRect(centre - 4, slit - 1, 8, box.h / 2 + 2, 2, { fill: COLORS4.background });
       ctx.beginPath();
       ctx.arc(centre, slit + box.h / 2, 5, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS2.selected;
+      ctx.fillStyle = COLORS4.selected;
       ctx.fill();
-      this.r.drawLabel(compact ? "\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E15\u0E30\u0E01\u0E31\u0E48\u0E27" : "\u0E18\u0E32\u0E15\u0E38\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E43\u0E19\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E15\u0E30\u0E01\u0E31\u0E48\u0E27", centre, slit + box.h + 13, { font: `${compact ? 9.5 : 11}px ${FONT_UI2}`, color: COLORS2.axis });
+      this.r.drawLabel(compact ? "\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E15\u0E30\u0E01\u0E31\u0E48\u0E27" : "\u0E18\u0E32\u0E15\u0E38\u0E01\u0E31\u0E21\u0E21\u0E31\u0E19\u0E15\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E43\u0E19\u0E20\u0E32\u0E0A\u0E19\u0E30\u0E15\u0E30\u0E01\u0E31\u0E48\u0E27", centre, slit + box.h + 13, { font: `${compact ? 9.5 : 11}px ${FONT_UI4}`, color: COLORS4.axis });
       for (const ray of snapshot.rays) {
         const end = pathEnd(ray, frame);
         this.#strokeRay(ray.id, ray.id === snapshot.selectedId, (c) => {
@@ -1732,16 +3455,16 @@
         const end = pathEnd(ray, frame);
         const lift = ray.side === 0 ? 0 : 22;
         this.r.drawLabel(ray.symbol, end.x, end.y + 16 + lift, {
-          font: `bold ${compact ? 13 : 16}px ${FONT_MONO2}`,
+          font: `bold ${compact ? 13 : 16}px ${FONT_MONO3}`,
           color: RAY_STYLES[ray.id].color,
-          bgColor: COLORS2.labelBackground,
-          borderColor: ray.id === snapshot.selectedId ? COLORS2.selected : null,
+          bgColor: COLORS4.labelBackground,
+          borderColor: ray.id === snapshot.selectedId ? COLORS4.selected : null,
           padding: 4
         });
       }
       this.r.drawLabel(snapshot.field === "into" ? "B \u0E1E\u0E38\u0E48\u0E07\u0E40\u0E02\u0E49\u0E32 (\xD7)" : "B \u0E1E\u0E38\u0E48\u0E07\u0E2D\u0E2D\u0E01 (\u2022)", width - pad - 10, film - 18, {
-        font: `bold ${compact ? 10 : 11.5}px ${FONT_UI2}`,
-        color: COLORS2.axis,
+        font: `bold ${compact ? 10 : 11.5}px ${FONT_UI4}`,
+        color: COLORS4.axis,
         align: "right"
       });
     }
@@ -1752,8 +3475,8 @@
       const source = pad + 16;
       const { width: thickness, color } = BARRIER_STYLES[snapshot.barrier];
       const barrier = Math.round(width * 0.55);
-      this.r.drawRoundedRect(barrier, top - 8, thickness, bottom - top + 16, 3, { fill: color, stroke: COLORS2.axis });
-      this.r.drawLabel(snapshot.barrierTh, barrier + thickness / 2, bottom + 20, { font: `bold ${compact ? 10 : 12}px ${FONT_UI2}`, color: COLORS2.axis });
+      this.r.drawRoundedRect(barrier, top - 8, thickness, bottom - top + 16, 3, { fill: color, stroke: COLORS4.axis });
+      this.r.drawLabel(snapshot.barrierTh, barrier + thickness / 2, bottom + 20, { font: `bold ${compact ? 10 : 12}px ${FONT_UI4}`, color: COLORS4.axis });
       const lane = (bottom - top) / snapshot.rays.length;
       snapshot.rays.forEach((ray, i) => {
         const y = top + lane * (i + 0.6);
@@ -1767,13 +3490,13 @@
         if (ray.passes) {
           this.r.drawArrow(end, y, end + 10, y, RAY_STYLES[ray.id].color, 2, 8);
         } else {
-          this.r.drawLine(barrier - 8, y - 7, barrier, y + 7, COLORS2.selected, 2.5);
-          this.r.drawLine(barrier - 8, y + 7, barrier, y - 7, COLORS2.selected, 2.5);
+          this.r.drawLine(barrier - 8, y - 7, barrier, y + 7, COLORS4.selected, 2.5);
+          this.r.drawLine(barrier - 8, y + 7, barrier, y - 7, COLORS4.selected, 2.5);
         }
         const after = barrier + thickness + 8;
         this.r.drawLabel(ray.passes ? "\u0E17\u0E30\u0E25\u0E38\u0E1C\u0E48\u0E32\u0E19" : "\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19", after, y - 14, {
-          font: `bold ${compact ? 10 : 12}px ${FONT_UI2}`,
-          color: ray.passes ? RAY_STYLES[ray.id].color : COLORS2.selected,
+          font: `bold ${compact ? 10 : 12}px ${FONT_UI4}`,
+          color: ray.passes ? RAY_STYLES[ray.id].color : COLORS4.selected,
           align: "left"
         });
       });
@@ -1898,14 +3621,14 @@
       const resetButton = host.querySelector("#sim02-reset");
       const description = host.querySelector("#sim02-description");
       const showSnapshot = (snapshot) => {
-        for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.sim02View === snapshot.view));
+        for (const button2 of viewButtons) button2.setAttribute("aria-pressed", String(button2.dataset.sim02View === snapshot.view));
         fieldControls.classList.toggle("hidden", snapshot.view !== "deflection");
         barrierControls.classList.toggle("hidden", snapshot.view !== "penetration");
         fieldButton.setAttribute("aria-pressed", String(snapshot.field === "out"));
         for (const radio of barrierRadios) radio.checked = radio.value === snapshot.barrier;
         for (const radio of rayRadios) radio.checked = radio.value === snapshot.selectedId;
-        host.querySelectorAll("[data-sim02-value]").forEach((el4) => {
-          el4.textContent = snapshot.text[el4.dataset.sim02Value];
+        host.querySelectorAll("[data-sim02-value]").forEach((el5) => {
+          el5.textContent = snapshot.text[el5.dataset.sim02Value];
         });
         if (description.textContent !== snapshot.summaryTh) description.textContent = snapshot.summaryTh;
         canvas.setAttribute("aria-label", `\u0E41\u0E1C\u0E19\u0E20\u0E32\u0E1E\u0E23\u0E31\u0E07\u0E2A\u0E35\u0E41\u0E2D\u0E25\u0E1F\u0E32 \u0E1A\u0E35\u0E15\u0E32 \u0E41\u0E25\u0E30\u0E41\u0E01\u0E21\u0E21\u0E32: ${snapshot.summaryTh}`);
@@ -1920,7 +3643,7 @@
       }
       const explorer = new RadiationExplorer({ plotter, onUpdate: showSnapshot });
       if (renderer) renderer.onResize = () => explorer.render();
-      for (const button of viewButtons) button.addEventListener("click", () => explorer.setView(button.dataset.sim02View));
+      for (const button2 of viewButtons) button2.addEventListener("click", () => explorer.setView(button2.dataset.sim02View));
       fieldButton.addEventListener("click", () => explorer.toggleField());
       for (const radio of barrierRadios) {
         radio.addEventListener("change", () => {
@@ -1938,7 +3661,7 @@
   };
 
   // src/adapters/canvas/decay-curve-plotter.js
-  var COLORS3 = Object.freeze({
+  var COLORS5 = Object.freeze({
     background: "#090D16",
     panel: "#0f172a",
     panelBorder: "#1e293b",
@@ -1951,8 +3674,8 @@
     selected: "#fbbf24",
     labelBackground: "rgba(15, 23, 42, 0.92)"
   });
-  var FONT_UI3 = "Prompt, Sarabun, sans-serif";
-  var FONT_MONO3 = "Fira Code, monospace";
+  var FONT_UI5 = "Prompt, Sarabun, sans-serif";
+  var FONT_MONO4 = "Fira Code, monospace";
   var LABELLED_MARKS = 3;
   function plotArea2(width, height) {
     const pad = width < 420 ? 8 : 14;
@@ -1991,11 +3714,11 @@
       const compact = width < 420;
       const pad = compact ? 8 : 14;
       const area = plotArea2(width, height);
-      this.r.clear(COLORS3.background);
-      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS3.panel, stroke: COLORS3.panelBorder });
+      this.r.clear(COLORS5.background);
+      this.r.drawRoundedRect(pad, pad, width - 2 * pad, height - 2 * pad, 10, { fill: COLORS5.panel, stroke: COLORS5.panelBorder });
       this.r.drawLabel(`\u0E01\u0E23\u0E32\u0E1F\u0E01\u0E32\u0E23\u0E2A\u0E25\u0E32\u0E22\u0E02\u0E2D\u0E07${snapshot.isCustom ? "\u0E18\u0E32\u0E15\u0E38 X" : snapshot.text.name}`, pad + 10, pad + 15, {
-        font: `bold ${compact ? 11 : 12}px ${FONT_UI3}`,
-        color: COLORS3.title,
+        font: `bold ${compact ? 11 : 12}px ${FONT_UI5}`,
+        color: COLORS5.title,
         align: "left"
       });
       this.#drawAxes(snapshot, area, compact);
@@ -2006,35 +3729,35 @@
     #drawAxes(snapshot, area, compact) {
       const { left, right, top, bottom } = area;
       const max = snapshot.maxHalfLives;
-      const tickFont = `${compact ? 9.5 : 10.5}px ${FONT_MONO3}`;
+      const tickFont = `${compact ? 9.5 : 10.5}px ${FONT_MONO4}`;
       for (const ratio of [0, 0.25, 0.5, 0.75, 1]) {
         const { y } = pointToCanvas({ halfLives: 0, ratio }, max, area);
-        this.r.drawLine(left, y, right, y, COLORS3.grid, 1);
-        this.r.drawLine(left - 4, y, left, y, COLORS3.tick, 1);
-        this.r.drawLabel(String(ratio), left - 8, y, { font: tickFont, color: COLORS3.tick, align: "right" });
+        this.r.drawLine(left, y, right, y, COLORS5.grid, 1);
+        this.r.drawLine(left - 4, y, left, y, COLORS5.tick, 1);
+        this.r.drawLabel(String(ratio), left - 8, y, { font: tickFont, color: COLORS5.tick, align: "right" });
       }
       for (let n = 0; n <= max; n += 1) {
         const { x } = pointToCanvas({ halfLives: n, ratio: 0 }, max, area);
-        this.r.drawLine(x, bottom, x, bottom + 4, COLORS3.tick, 1);
-        this.r.drawLabel(n === 0 ? "0" : `${n === 1 ? "" : n}T\xBD`, x, bottom + 14, { font: `bold ${compact ? 10 : 11}px ${FONT_MONO3}`, color: COLORS3.axis });
+        this.r.drawLine(x, bottom, x, bottom + 4, COLORS5.tick, 1);
+        this.r.drawLabel(n === 0 ? "0" : `${n === 1 ? "" : n}T\xBD`, x, bottom + 14, { font: `bold ${compact ? 10 : 11}px ${FONT_MONO4}`, color: COLORS5.axis });
         const isLong = snapshot.tickTexts.some((text) => text.length > 6);
         if (n > 0 && (!compact || !isLong || n % 2 === 0)) {
-          this.r.drawLabel(snapshot.tickTexts[n], x, bottom + 30, { font: `${compact ? 9 : 10}px ${FONT_MONO3}`, color: COLORS3.tick, align: n === max && isLong ? "right" : "center" });
+          this.r.drawLabel(snapshot.tickTexts[n], x, bottom + 30, { font: `${compact ? 9 : 10}px ${FONT_MONO4}`, color: COLORS5.tick, align: n === max && isLong ? "right" : "center" });
         }
       }
-      this.r.drawLine(left, bottom, right, bottom, COLORS3.axis, 1.2);
-      this.r.drawLine(left, bottom, left, top, COLORS3.axis, 1.2);
-      this.r.drawLabel(`\u0E40\u0E27\u0E25\u0E32 t (${snapshot.unitTh})`, (left + right) / 2, bottom + 48, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI3}`, color: COLORS3.tick });
-      this.r.drawLabel(snapshot.quantity.ratio, left, top - 14, { font: `bold ${compact ? 11 : 12}px ${FONT_MONO3}`, color: COLORS3.axis });
+      this.r.drawLine(left, bottom, right, bottom, COLORS5.axis, 1.2);
+      this.r.drawLine(left, bottom, left, top, COLORS5.axis, 1.2);
+      this.r.drawLabel(`\u0E40\u0E27\u0E25\u0E32 t (${snapshot.unitTh})`, (left + right) / 2, bottom + 48, { font: `${compact ? 10.5 : 11.5}px ${FONT_UI5}`, color: COLORS5.tick });
+      this.r.drawLabel(snapshot.quantity.ratio, left, top - 14, { font: `bold ${compact ? 11 : 12}px ${FONT_MONO4}`, color: COLORS5.axis });
     }
     #drawMarks({ marks, maxHalfLives }, area, compact) {
       for (const mark of marks.slice(0, LABELLED_MARKS)) {
         const { x, y } = pointToCanvas({ halfLives: mark.n, ratio: mark.ratio }, maxHalfLives, area);
-        this.r.drawLine(area.left, y, x, y, COLORS3.mark, 1.2, [4, 4]);
-        this.r.drawLine(x, y, x, area.bottom, COLORS3.mark, 1.2, [4, 4]);
+        this.r.drawLine(area.left, y, x, y, COLORS5.mark, 1.2, [4, 4]);
+        this.r.drawLine(x, y, x, area.bottom, COLORS5.mark, 1.2, [4, 4]);
         this.r.drawLabel(`1/${2 ** mark.n}`, x + 8, y - 10, {
-          font: `bold ${compact ? 10.5 : 12}px ${FONT_MONO3}`,
-          color: COLORS3.mark,
+          font: `bold ${compact ? 10.5 : 12}px ${FONT_MONO4}`,
+          color: COLORS5.mark,
           align: "left"
         });
       }
@@ -2048,7 +3771,7 @@
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      ctx.strokeStyle = COLORS3.curve;
+      ctx.strokeStyle = COLORS5.curve;
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.restore();
@@ -2056,21 +3779,21 @@
     #drawSelected(snapshot, area, compact) {
       const ctx = this.ctx;
       const { x, y } = pointToCanvas(snapshot, snapshot.maxHalfLives, area);
-      this.r.drawLine(x, y, x, area.bottom, COLORS3.selected, 1, [2, 3]);
-      this.r.drawLine(area.left, y, x, y, COLORS3.selected, 1, [2, 3]);
+      this.r.drawLine(x, y, x, area.bottom, COLORS5.selected, 1, [2, 3]);
+      this.r.drawLine(area.left, y, x, y, COLORS5.selected, 1, [2, 3]);
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS3.selected;
+      ctx.fillStyle = COLORS5.selected;
       ctx.fill();
       ctx.beginPath();
       ctx.arc(x, y, 10, 0, Math.PI * 2);
-      ctx.strokeStyle = COLORS3.selected;
+      ctx.strokeStyle = COLORS5.selected;
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
       const label = `t = ${snapshot.text.time}  \u0E40\u0E2B\u0E25\u0E37\u0E2D ${snapshot.text.ratio}`;
-      const font = `bold ${compact ? 10.5 : 12}px ${FONT_UI3}`;
+      const font = `bold ${compact ? 10.5 : 12}px ${FONT_UI5}`;
       ctx.save();
       ctx.font = font;
       const labelWidth = ctx.measureText(label).width + 8;
@@ -2079,8 +3802,8 @@
       this.r.drawLabel(label, left, compact ? area.top + 10 : Math.max(area.top + 8, y - 30), {
         font,
         align: "left",
-        color: COLORS3.selected,
-        bgColor: COLORS3.labelBackground,
+        color: COLORS5.selected,
+        bgColor: COLORS5.labelBackground,
         padding: 4
       });
     }
@@ -2284,14 +4007,14 @@
         customSlider.value = String(snapshot.customHalfLife);
         customSlider.setAttribute("aria-valuetext", `${snapshot.customHalfLife} ${ELEMENT_X_HALF_LIFE.unitTh}`);
         customLabel.textContent = noBreak(`${snapshot.customHalfLife} ${ELEMENT_X_HALF_LIFE.unitTh}`);
-        for (const button of quantityButtons) {
-          button.setAttribute("aria-pressed", String(button.dataset.info01Quantity === snapshot.quantity.id));
+        for (const button2 of quantityButtons) {
+          button2.setAttribute("aria-pressed", String(button2.dataset.info01Quantity === snapshot.quantity.id));
         }
-        host.querySelectorAll("[data-info01-value]").forEach((el4) => {
-          el4.textContent = noBreak(snapshot.text[el4.dataset.info01Value]);
+        host.querySelectorAll("[data-info01-value]").forEach((el5) => {
+          el5.textContent = noBreak(snapshot.text[el5.dataset.info01Value]);
         });
-        host.querySelectorAll("[data-info01-ratio-label]").forEach((el4) => {
-          el4.textContent = snapshot.quantity.ratio;
+        host.querySelectorAll("[data-info01-ratio-label]").forEach((el5) => {
+          el5.textContent = snapshot.quantity.ratio;
         });
         if (description.textContent !== snapshot.summaryTh) description.textContent = snapshot.summaryTh;
         canvas.setAttribute("aria-label", `\u0E01\u0E23\u0E32\u0E1F ${snapshot.quantity.ratio} \u0E01\u0E31\u0E1A\u0E40\u0E27\u0E25\u0E32: ${snapshot.summaryTh}`);
@@ -2315,83 +4038,11 @@
       }
       timeSlider.addEventListener("input", () => explorer.setStep(Number(timeSlider.value)));
       customSlider.addEventListener("input", () => explorer.setCustomHalfLife(Number(customSlider.value)));
-      for (const button of quantityButtons) button.addEventListener("click", () => explorer.setQuantity(button.dataset.info01Quantity));
+      for (const button2 of quantityButtons) button2.addEventListener("click", () => explorer.setQuantity(button2.dataset.info01Quantity));
       resetButton.addEventListener("click", () => explorer.reset());
       return explorer;
     }
   };
-
-  // src/utils/numeric-answer.js
-  var THAI_DIGIT_ZERO = 3664;
-  var SUPERSCRIPT_MAP = Object.freeze({
-    "\u2070": "0",
-    "\xB9": "1",
-    "\xB2": "2",
-    "\xB3": "3",
-    "\u2074": "4",
-    "\u2075": "5",
-    "\u2076": "6",
-    "\u2077": "7",
-    "\u2078": "8",
-    "\u2079": "9",
-    "\u207B": "-",
-    "\u207A": "+"
-  });
-  var DECIMAL = "(?:\\d+\\.?\\d*|\\.\\d+)";
-  var PLAIN = new RegExp(`^[+-]?${DECIMAL}(?:[eE][+-]?\\d+)?$`);
-  var TIMES_TEN = new RegExp(`^([+-]?${DECIMAL})[\xD7xX*\xB7\u22C5]10\\^?\\(?([+-]?\\d+)\\)?$`);
-  var FRACTION = new RegExp(`^([+-]?${DECIMAL})/(${DECIMAL})$`);
-  var MAX_EXPONENT = 400;
-  function normalise(text) {
-    let out = "";
-    for (const ch of text) {
-      const code = ch.codePointAt(0);
-      if (code >= THAI_DIGIT_ZERO && code <= THAI_DIGIT_ZERO + 9) {
-        out += String(code - THAI_DIGIT_ZERO);
-      } else if (Object.hasOwn(SUPERSCRIPT_MAP, ch)) {
-        out += SUPERSCRIPT_MAP[ch];
-      } else if (ch === "\u2212" || ch === "\u2013" || ch === "\u2014") {
-        out += "-";
-      } else if (/\s/u.test(ch)) {
-      } else {
-        out += ch;
-      }
-    }
-    return out;
-  }
-  function parseNumericAnswer(input) {
-    if (typeof input !== "string") return { ok: false, reason: "empty" };
-    const text = normalise(input);
-    if (text === "") return { ok: false, reason: "empty" };
-    let value;
-    let match;
-    if (PLAIN.test(text)) {
-      value = Number(text);
-    } else if ((match = TIMES_TEN.exec(text)) !== null) {
-      const exponent = Number(match[2]);
-      if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: "range" };
-      value = Number(match[1]) * 10 ** exponent;
-    } else if ((match = FRACTION.exec(text)) !== null) {
-      const denominator = Number(match[2]);
-      if (denominator === 0) return { ok: false, reason: "range" };
-      value = Number(match[1]) / denominator;
-    } else {
-      return { ok: false, reason: "format" };
-    }
-    if (!Number.isFinite(value)) return { ok: false, reason: "range" };
-    return { ok: true, value };
-  }
-  var BOUNDARY_SLACK = 1e-9;
-  function isWithinRelativeTolerance(actual, expected, tolerance) {
-    if (!Number.isFinite(expected) || expected === 0) {
-      throw new RangeError(`expected must be a non-zero finite number (received: ${String(expected)})`);
-    }
-    if (!Number.isFinite(tolerance) || tolerance < 0) {
-      throw new RangeError(`tolerance must be a non-negative number (received: ${String(tolerance)})`);
-    }
-    if (!Number.isFinite(actual)) return false;
-    return Math.abs(actual - expected) <= Math.abs(expected) * tolerance * (1 + BOUNDARY_SLACK);
-  }
 
   // src/application/assessment-bank.js
   var QUESTION_CATEGORIES = Object.freeze([
@@ -2806,9 +4457,9 @@
       unitLabel: "\u0E27\u0E31\u0E19",
       build: ({ id, halvings }) => {
         const item = isotope(id);
-        const fraction = remainingHalvings(1, halvings);
-        const { time } = timeForFraction(item.halfLife, fraction);
-        const percent = fraction * 100;
+        const fraction2 = remainingHalvings(1, halvings);
+        const { time } = timeForFraction(item.halfLife, fraction2);
+        const percent = fraction2 * 100;
         return {
           stemTh: `${item.nameTh} \u0E21\u0E35\u0E04\u0E23\u0E36\u0E48\u0E07\u0E0A\u0E35\u0E27\u0E34\u0E15 ${item.halfLife} \u0E27\u0E31\u0E19 \u0E08\u0E30\u0E43\u0E0A\u0E49\u0E40\u0E27\u0E25\u0E32\u0E19\u0E32\u0E19\u0E40\u0E17\u0E48\u0E32\u0E43\u0E14 \u0E08\u0E36\u0E07\u0E08\u0E30\u0E40\u0E2B\u0E25\u0E37\u0E2D${item.nameTh} \u0E23\u0E49\u0E2D\u0E22\u0E25\u0E30 ${percent} \u0E02\u0E2D\u0E07\u0E1B\u0E23\u0E34\u0E21\u0E32\u0E13\u0E40\u0E14\u0E34\u0E21 (${ASK.integer})`,
           expected: time,
@@ -3334,14 +4985,14 @@
     info: { box: "bg-sky-50 border-sky-200 text-sky-900", icon: "fa-solid fa-circle-info text-sky-600" },
     warning: { box: "bg-amber-50 border-amber-300 text-amber-900", icon: "fa-solid fa-triangle-exclamation text-amber-600" }
   });
-  function el3(tag, className, text) {
+  function el4(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
-  function icon(classes) {
-    const node = el3("i", classes);
+  function icon2(classes) {
+    const node = el4("i", classes);
     node.setAttribute("aria-hidden", "true");
     return node;
   }
@@ -3360,27 +5011,27 @@
     return category ? category.shortTh : question.category;
   }
   function createQuestionForm(question, { idPrefix, number, value = "", disabled = false, onChange, onEnter }) {
-    const root = el3("div", "space-y-3");
-    const heading = el3("h4", "text-base md:text-lg font-bold text-slate-900 focus:outline-none", `\u0E02\u0E49\u0E2D ${number}`);
+    const root = el4("div", "space-y-3");
+    const heading = el4("h4", "text-base md:text-lg font-bold text-slate-900 focus:outline-none", `\u0E02\u0E49\u0E2D ${number}`);
     heading.id = `${idPrefix}-heading`;
     heading.tabIndex = -1;
-    const chips = el3("div", "flex flex-wrap items-center gap-1.5");
+    const chips = el4("div", "flex flex-wrap items-center gap-1.5");
     chips.append(
-      el3("span", "text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-full px-2 py-0.5", categoryLabel(question)),
-      el3("span", "text-[11px] font-bold bg-cyan-100 text-cyan-900 border border-cyan-300 rounded-full px-2 py-0.5", PART_LABELS[question.part]),
-      el3(
+      el4("span", "text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-full px-2 py-0.5", categoryLabel(question)),
+      el4("span", "text-[11px] font-bold bg-cyan-100 text-cyan-900 border border-cyan-300 rounded-full px-2 py-0.5", PART_LABELS[question.part]),
+      el4(
         "span",
         "text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300 rounded-full px-2 py-0.5",
         question.type === "choice" ? "\u0E40\u0E25\u0E37\u0E2D\u0E01\u0E04\u0E33\u0E15\u0E2D\u0E1A" : "\u0E04\u0E33\u0E19\u0E27\u0E13"
       )
     );
-    const headRow = el3("div", "flex flex-wrap items-center justify-between gap-2");
+    const headRow = el4("div", "flex flex-wrap items-center justify-between gap-2");
     headRow.append(heading, chips);
-    const provenance2 = el3("p", "text-[11px] text-slate-600 leading-relaxed", `\u0E17\u0E35\u0E48\u0E21\u0E32: ${question.provenanceTh}`);
-    const stem = el3("p", "text-sm md:text-base text-slate-900 leading-relaxed", question.stemTh);
+    const provenance2 = el4("p", "text-[11px] text-slate-600 leading-relaxed", `\u0E17\u0E35\u0E48\u0E21\u0E32: ${question.provenanceTh}`);
+    const stem = el4("p", "text-sm md:text-base text-slate-900 leading-relaxed", question.stemTh);
     stem.id = `${idPrefix}-stem`;
     root.append(headRow, provenance2, stem);
-    const error = el3("p", "hidden text-xs font-bold text-red-700 flex items-start gap-1");
+    const error = el4("p", "hidden text-xs font-bold text-red-700 flex items-start gap-1");
     error.id = `${idPrefix}-error`;
     error.setAttribute("role", "alert");
     let getValue;
@@ -3388,16 +5039,16 @@
     let setDisabled;
     let focus;
     if (question.type === "choice") {
-      const fieldset = el3("fieldset", "space-y-2");
+      const fieldset = el4("fieldset", "space-y-2");
       fieldset.setAttribute("aria-describedby", stem.id);
-      fieldset.append(el3("legend", "sr-only", `\u0E02\u0E49\u0E2D ${number} \u0E40\u0E25\u0E37\u0E2D\u0E01\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E40\u0E1E\u0E35\u0E22\u0E07\u0E02\u0E49\u0E2D\u0E40\u0E14\u0E35\u0E22\u0E27`));
+      fieldset.append(el4("legend", "sr-only", `\u0E02\u0E49\u0E2D ${number} \u0E40\u0E25\u0E37\u0E2D\u0E01\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E40\u0E1E\u0E35\u0E22\u0E07\u0E02\u0E49\u0E2D\u0E40\u0E14\u0E35\u0E22\u0E27`));
       const radios = [];
       question.options.forEach((option, index) => {
-        const label = el3(
+        const label = el4(
           "label",
           "flex items-start gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2.5 min-h-[44px] cursor-pointer hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:disabled]:cursor-default"
         );
-        const radio = el3("input", "mt-1 h-5 w-5 shrink-0 accent-blue-600");
+        const radio = el4("input", "mt-1 h-5 w-5 shrink-0 accent-blue-600");
         radio.type = "radio";
         radio.name = `${idPrefix}-choice`;
         radio.value = option.id;
@@ -3409,8 +5060,8 @@
         radios.push(radio);
         label.append(
           radio,
-          el3("span", "font-bold text-slate-700 shrink-0", `${OPTION_LETTERS[index]}.`),
-          el3("span", "text-sm md:text-base text-slate-900 leading-relaxed min-w-0", option.textTh)
+          el4("span", "font-bold text-slate-700 shrink-0", `${OPTION_LETTERS[index]}.`),
+          el4("span", "text-sm md:text-base text-slate-900 leading-relaxed min-w-0", option.textTh)
         );
         fieldset.append(label);
       });
@@ -3424,11 +5075,11 @@
       });
       focus = () => (radios.find((radio) => radio.checked) ?? radios[0]).focus();
     } else {
-      const field = el3("div", "space-y-1.5");
-      const label = el3("label", "text-sm font-bold text-slate-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13");
+      const field = el4("div", "space-y-1.5");
+      const label = el4("label", "text-sm font-bold text-slate-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13");
       label.htmlFor = `${idPrefix}-answer`;
-      const row = el3("div", "flex items-center gap-2 flex-wrap");
-      const input = el3(
+      const row = el4("div", "flex items-center gap-2 flex-wrap");
+      const input = el4(
         "input",
         "w-full max-w-xs rounded-lg border-2 border-slate-300 bg-white px-3 py-2 min-h-[44px] font-mono text-base text-slate-900 focus:border-blue-600 disabled:bg-slate-100"
       );
@@ -3450,10 +5101,10 @@
           onEnter();
         }
       });
-      const unit = el3("span", "font-mono font-bold text-slate-800", question.unitLabel);
+      const unit = el4("span", "font-mono font-bold text-slate-800", question.unitLabel);
       unit.id = `${idPrefix}-unit`;
       row.append(input, unit);
-      const hint = el3(
+      const hint = el4(
         "p",
         "text-xs text-slate-600 leading-relaxed",
         numericHint(question)
@@ -3474,7 +5125,7 @@
     setValue(value);
     setDisabled(disabled);
     const showError = (message) => {
-      error.replaceChildren(icon("fa-solid fa-circle-exclamation mt-0.5"), el3("span", "", message));
+      error.replaceChildren(icon2("fa-solid fa-circle-exclamation mt-0.5"), el4("span", "", message));
       error.classList.remove("hidden");
     };
     const clearError = () => error.classList.add("hidden");
@@ -3490,44 +5141,44 @@
   }
   function noteBox(note) {
     const style = NOTE_STYLES2[note.kind] ?? NOTE_STYLES2.info;
-    const box = el3("div", `flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed ${style.box}`);
-    box.append(icon(`${style.icon} mt-0.5`), el3("span", "", note.textTh));
+    const box = el4("div", `flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed ${style.box}`);
+    box.append(icon2(`${style.icon} mt-0.5`), el4("span", "", note.textTh));
     return box;
   }
   function createSolution(question) {
-    const box = el3("div", "space-y-3");
+    const box = el4("div", "space-y-3");
     if (question.type === "choice") {
       const position = question.options.findIndex((option) => option.id === question.correctOptionId);
       const correct = question.options[position];
-      const answer2 = el3("div", "rounded-xl bg-emerald-50 border border-emerald-300 px-4 py-2");
+      const answer2 = el4("div", "rounded-xl bg-emerald-50 border border-emerald-300 px-4 py-2");
       answer2.append(
-        el3("div", "text-xs font-bold text-emerald-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07"),
-        el3("div", "text-sm text-emerald-950", `${OPTION_LETTERS[position]}. ${correct.textTh}`)
+        el4("div", "text-xs font-bold text-emerald-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07"),
+        el4("div", "text-sm text-emerald-950", `${OPTION_LETTERS[position]}. ${correct.textTh}`)
       );
-      const why = el3("div", "rounded-xl bg-slate-50 border border-slate-200 px-4 py-2");
-      why.append(el3("div", "text-xs font-bold text-slate-600", "\u0E40\u0E2B\u0E15\u0E38\u0E1C\u0E25"), el3("p", "text-sm text-slate-900 leading-relaxed", question.explanationTh));
+      const why = el4("div", "rounded-xl bg-slate-50 border border-slate-200 px-4 py-2");
+      why.append(el4("div", "text-xs font-bold text-slate-600", "\u0E40\u0E2B\u0E15\u0E38\u0E1C\u0E25"), el4("p", "text-sm text-slate-900 leading-relaxed", question.explanationTh));
       box.append(answer2, why);
       return box;
     }
     const { solution } = question;
-    const given = el3("ul", "flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-800");
-    solution.given.forEach((latex) => given.append(el3("li", "", `\\(${latex}\\)`)));
-    const givenBlock = el3("div", "space-y-1");
-    givenBlock.append(el3("div", "text-xs font-bold text-slate-500 uppercase tracking-wide", "\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E43\u0E2B\u0E49"), given);
-    const steps = el3("ol", "space-y-2");
+    const given = el4("ul", "flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-800");
+    solution.given.forEach((latex) => given.append(el4("li", "", `\\(${latex}\\)`)));
+    const givenBlock = el4("div", "space-y-1");
+    givenBlock.append(el4("div", "text-xs font-bold text-slate-500 uppercase tracking-wide", "\u0E01\u0E33\u0E2B\u0E19\u0E14\u0E43\u0E2B\u0E49"), given);
+    const steps = el4("ol", "space-y-2");
     solution.steps.forEach((step, index) => {
-      const item = el3("li", "rounded-xl bg-slate-50 border border-slate-200 px-3 py-2");
+      const item = el4("li", "rounded-xl bg-slate-50 border border-slate-200 px-3 py-2");
       item.append(
-        el3("div", "text-xs font-bold text-slate-600", `${index + 1}. ${step.labelTh}`),
-        el3("div", "text-sm text-slate-900 overflow-x-auto", `\\[${step.latex}\\]`)
+        el4("div", "text-xs font-bold text-slate-600", `${index + 1}. ${step.labelTh}`),
+        el4("div", "text-sm text-slate-900 overflow-x-auto", `\\[${step.latex}\\]`)
       );
       steps.append(item);
     });
-    const answer = el3("div", "rounded-xl bg-emerald-50 border border-emerald-300 px-4 py-2");
+    const answer = el4("div", "rounded-xl bg-emerald-50 border border-emerald-300 px-4 py-2");
     answer.append(
-      el3("div", "text-xs font-bold text-emerald-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A"),
-      el3("div", "text-sm text-emerald-950 overflow-x-auto", `\\[${solution.answerLatex}\\]`),
-      el3("div", "text-xs text-emerald-900", `\u0E04\u0E48\u0E32\u0E17\u0E35\u0E48\u0E22\u0E2D\u0E21\u0E23\u0E31\u0E1A (${toleranceLabel(question)}): ${question.acceptedRangeText}`)
+      el4("div", "text-xs font-bold text-emerald-800", "\u0E04\u0E33\u0E15\u0E2D\u0E1A"),
+      el4("div", "text-sm text-emerald-950 overflow-x-auto", `\\[${solution.answerLatex}\\]`),
+      el4("div", "text-xs text-emerald-900", `\u0E04\u0E48\u0E32\u0E17\u0E35\u0E48\u0E22\u0E2D\u0E21\u0E23\u0E31\u0E1A (${toleranceLabel(question)}): ${question.acceptedRangeText}`)
     );
     box.append(givenBlock, steps, answer, ...solution.notes.map(noteBox));
     return box;
@@ -3610,25 +5261,25 @@
         const progress = session.getProgress();
         const groups = QUESTION_CATEGORIES.map((category) => {
           const info = progress.categories.find((item) => item.id === category.id);
-          const group = el3("div", "space-y-1.5");
+          const group = el4("div", "space-y-1.5");
           group.setAttribute("role", "group");
           group.setAttribute("aria-label", category.titleTh);
           group.append(
-            el3("div", "text-xs font-bold text-slate-700", `${category.titleTh} (\u0E15\u0E2D\u0E1A\u0E16\u0E39\u0E01 ${info.correct}/${info.total})`)
+            el4("div", "text-xs font-bold text-slate-700", `${category.titleTh} (\u0E15\u0E2D\u0E1A\u0E16\u0E39\u0E01 ${info.correct}/${info.total})`)
           );
-          const chips = el3("div", "flex flex-wrap gap-2");
+          const chips = el4("div", "flex flex-wrap gap-2");
           session.questions.forEach((question, position) => {
             if (question.category !== category.id) return;
             const state = session.getState(question.id).status;
-            const chip = el3("button", `${CHIP_BASE} ${CHIP_STATE[state]} ${position === index ? CHIP_CURRENT : ""}`);
+            const chip = el4("button", `${CHIP_BASE} ${CHIP_STATE[state]} ${position === index ? CHIP_CURRENT : ""}`);
             chip.type = "button";
             chip.dataset.questionId = question.id;
             chip.dataset.state = state;
             chip.setAttribute("aria-label", `\u0E02\u0E49\u0E2D ${position + 1} ${STATUS_TEXT[state]}`);
             if (position === index) chip.setAttribute("aria-current", "step");
-            chip.append(el3("span", "", String(position + 1)));
+            chip.append(el4("span", "", String(position + 1)));
             if (state !== "unanswered") {
-              chip.append(icon(state === "correct" ? "fa-solid fa-check text-xs" : "fa-solid fa-xmark text-xs"));
+              chip.append(icon2(state === "correct" ? "fa-solid fa-check text-xs" : "fa-solid fa-xmark text-xs"));
             }
             chip.addEventListener("click", () => goTo(position));
             chips.append(chip);
@@ -3640,7 +5291,7 @@
       }
       function feedbackNode(question, graded, answer) {
         const correct = graded.status === "correct";
-        const box = el3(
+        const box = el4(
           "div",
           `space-y-3 rounded-2xl border-2 p-4 ${correct ? "border-emerald-500 bg-emerald-50" : "border-rose-400 bg-rose-50"}`
         );
@@ -3649,23 +5300,23 @@
         box.tabIndex = -1;
         box.setAttribute("role", "group");
         box.setAttribute("aria-label", `\u0E1C\u0E25\u0E01\u0E32\u0E23\u0E15\u0E23\u0E27\u0E08\u0E02\u0E49\u0E2D ${index + 1}: ${correct ? "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07"}`);
-        const title = el3("div", `flex items-center gap-2 text-base font-extrabold ${correct ? "text-emerald-900" : "text-rose-900"}`);
+        const title = el4("div", `flex items-center gap-2 text-base font-extrabold ${correct ? "text-emerald-900" : "text-rose-900"}`);
         title.append(
-          icon(correct ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
-          el3("span", "", correct ? "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07")
+          icon2(correct ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
+          el4("span", "", correct ? "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07")
         );
         box.append(title);
         if (question.type === "numeric") {
           box.append(
-            el3("p", "text-sm text-slate-900", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13: ${answer} ${question.unitLabel}`),
-            el3("p", "text-sm text-slate-900", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: ${correctAnswerText(question)}`)
+            el4("p", "text-sm text-slate-900", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13: ${answer} ${question.unitLabel}`),
+            el4("p", "text-sm text-slate-900", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: ${correctAnswerText(question)}`)
           );
         }
-        const details = el3("details", "rounded-xl bg-white border border-slate-200 p-3");
+        const details = el4("details", "rounded-xl bg-white border border-slate-200 p-3");
         details.open = true;
-        const body = el3("div", "mt-3");
+        const body = el4("div", "mt-3");
         body.append(createSolution(question));
-        details.append(el3("summary", "cursor-pointer text-sm font-bold text-blue-700", "\u0E04\u0E33\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E41\u0E25\u0E30\u0E27\u0E34\u0E18\u0E35\u0E04\u0E34\u0E14"), body);
+        details.append(el4("summary", "cursor-pointer text-sm font-bold text-blue-700", "\u0E04\u0E33\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E41\u0E25\u0E30\u0E27\u0E34\u0E18\u0E35\u0E04\u0E34\u0E14"), body);
         box.append(details);
         return box;
       }
@@ -3673,7 +5324,7 @@
         const question = session.questions[index];
         const state = session.getState(question.id);
         const answered = state.status !== "unanswered";
-        const feedbackHost = el3("div", "space-y-3");
+        const feedbackHost = el4("div", "space-y-3");
         form = createQuestionForm(question, {
           idPrefix: "practice-q",
           number: index + 1,
@@ -3681,34 +5332,34 @@
           disabled: answered,
           onEnter: () => check()
         });
-        const checkButton = el3("button", BUTTON_PRIMARY);
+        const checkButton = el4("button", BUTTON_PRIMARY);
         checkButton.type = "button";
         checkButton.id = "practice-check";
-        checkButton.append(icon("fa-solid fa-circle-check"), el3("span", "", "\u0E15\u0E23\u0E27\u0E08\u0E04\u0E33\u0E15\u0E2D\u0E1A"));
+        checkButton.append(icon2("fa-solid fa-circle-check"), el4("span", "", "\u0E15\u0E23\u0E27\u0E08\u0E04\u0E33\u0E15\u0E2D\u0E1A"));
         checkButton.addEventListener("click", () => check());
         checkButton.classList.toggle("hidden", answered);
-        const retryButton = el3("button", BUTTON_SECONDARY);
+        const retryButton = el4("button", BUTTON_SECONDARY);
         retryButton.type = "button";
         retryButton.id = "practice-retry";
-        retryButton.append(icon("fa-solid fa-rotate-left"), el3("span", "", "\u0E25\u0E2D\u0E07\u0E15\u0E2D\u0E1A\u0E43\u0E2B\u0E21\u0E48"));
+        retryButton.append(icon2("fa-solid fa-rotate-left"), el4("span", "", "\u0E25\u0E2D\u0E07\u0E15\u0E2D\u0E1A\u0E43\u0E2B\u0E21\u0E48"));
         retryButton.addEventListener("click", () => {
           session.retry(question.id);
           refresh({ focusForm: true });
         });
         retryButton.classList.toggle("hidden", !answered);
-        const prev = el3("button", BUTTON_SECONDARY);
+        const prev = el4("button", BUTTON_SECONDARY);
         prev.type = "button";
         prev.id = "practice-prev";
-        prev.append(icon("fa-solid fa-chevron-left"), el3("span", "", "\u0E02\u0E49\u0E2D\u0E01\u0E48\u0E2D\u0E19\u0E2B\u0E19\u0E49\u0E32"));
+        prev.append(icon2("fa-solid fa-chevron-left"), el4("span", "", "\u0E02\u0E49\u0E2D\u0E01\u0E48\u0E2D\u0E19\u0E2B\u0E19\u0E49\u0E32"));
         prev.disabled = index === 0;
         prev.addEventListener("click", () => goTo(index - 1));
-        const next = el3("button", BUTTON_SECONDARY);
+        const next = el4("button", BUTTON_SECONDARY);
         next.type = "button";
         next.id = "practice-next";
-        next.append(el3("span", "", "\u0E02\u0E49\u0E2D\u0E16\u0E31\u0E14\u0E44\u0E1B"), icon("fa-solid fa-chevron-right"));
+        next.append(el4("span", "", "\u0E02\u0E49\u0E2D\u0E16\u0E31\u0E14\u0E44\u0E1B"), icon2("fa-solid fa-chevron-right"));
         next.disabled = index === session.questions.length - 1;
         next.addEventListener("click", () => goTo(index + 1));
-        const actions = el3("div", "flex flex-wrap items-center gap-2");
+        const actions = el4("div", "flex flex-wrap items-center gap-2");
         actions.append(checkButton, retryButton, prev, next);
         if (answered) {
           feedbackHost.append(feedbackNode(question, { status: state.status }, state.answer));
@@ -4269,7 +5920,7 @@
       let timerId = null;
       let announced = /* @__PURE__ */ new Set();
       const now = () => Date.now();
-      function show(view) {
+      function show2(view) {
         startView.classList.toggle("hidden", view !== "start");
         runningView.classList.toggle("hidden", view !== "running");
         resultView.classList.toggle("hidden", view !== "result");
@@ -4368,7 +6019,7 @@
         index = 0;
         announced = /* @__PURE__ */ new Set();
         confirmBox.classList.add("hidden");
-        show("running");
+        show2("running");
         codeText.textContent = `\u0E23\u0E2B\u0E31\u0E2A\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A ${assessment.examCode} \xB7 \u0E40\u0E25\u0E02\u0E17\u0E35\u0E48 ${assessment.learner.studentNumber}`;
         refreshRunning({ focusHeading: true });
         startTimer();
@@ -4413,7 +6064,7 @@
       function renderNavigator() {
         const chips = assessment.questions.map((question, position) => {
           const answered = (assessment.answers[question.id] ?? "").trim() !== "";
-          const chip = el3(
+          const chip = el4(
             "button",
             `${CHIP_BASE2} ${answered ? "bg-blue-100 border-blue-600 text-blue-950" : "bg-white border-slate-300 text-slate-800"} ${position === index ? "ring-2 ring-offset-2 ring-blue-600" : ""}`
           );
@@ -4422,8 +6073,8 @@
           chip.dataset.answered = String(answered);
           chip.setAttribute("aria-label", `\u0E02\u0E49\u0E2D ${position + 1} ${answered ? "\u0E15\u0E2D\u0E1A\u0E41\u0E25\u0E49\u0E27" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E15\u0E2D\u0E1A"}`);
           if (position === index) chip.setAttribute("aria-current", "step");
-          chip.append(el3("span", "", String(position + 1)));
-          if (answered) chip.append(icon("fa-solid fa-pen text-[10px]"));
+          chip.append(el4("span", "", String(position + 1)));
+          if (answered) chip.append(icon2("fa-solid fa-pen text-[10px]"));
           chip.addEventListener("click", () => goTo(position));
           return chip;
         });
@@ -4445,19 +6096,19 @@
             renderNavigator();
           }
         });
-        const prev = el3("button", BUTTON_SECONDARY2);
+        const prev = el4("button", BUTTON_SECONDARY2);
         prev.type = "button";
         prev.id = "exam-prev";
-        prev.append(icon("fa-solid fa-chevron-left"), el3("span", "", "\u0E02\u0E49\u0E2D\u0E01\u0E48\u0E2D\u0E19\u0E2B\u0E19\u0E49\u0E32"));
+        prev.append(icon2("fa-solid fa-chevron-left"), el4("span", "", "\u0E02\u0E49\u0E2D\u0E01\u0E48\u0E2D\u0E19\u0E2B\u0E19\u0E49\u0E32"));
         prev.disabled = index === 0;
         prev.addEventListener("click", () => goTo(index - 1));
-        const next = el3("button", BUTTON_SECONDARY2);
+        const next = el4("button", BUTTON_SECONDARY2);
         next.type = "button";
         next.id = "exam-next";
-        next.append(el3("span", "", "\u0E02\u0E49\u0E2D\u0E16\u0E31\u0E14\u0E44\u0E1B"), icon("fa-solid fa-chevron-right"));
+        next.append(el4("span", "", "\u0E02\u0E49\u0E2D\u0E16\u0E31\u0E14\u0E44\u0E1B"), icon2("fa-solid fa-chevron-right"));
         next.disabled = index === assessment.questions.length - 1;
         next.addEventListener("click", () => goTo(index + 1));
-        const actions = el3("div", "flex flex-wrap items-center gap-2");
+        const actions = el4("div", "flex flex-wrap items-center gap-2");
         actions.append(prev, next);
         panel.replaceChildren(form.root, actions);
         renderMath(panel);
@@ -4503,30 +6154,30 @@
       }
       function renderResult(saved) {
         const result = assessment.getResult();
-        show("result");
+        show2("result");
         resultNotice.classList.toggle("hidden", result.status !== ASSESSMENT_STATUS.AUTO_SUBMITTED);
         if (result.status === ASSESSMENT_STATUS.AUTO_SUBMITTED) {
           resultNotice.textContent = "\u0E2B\u0E21\u0E14\u0E40\u0E27\u0E25\u0E32 15 \u0E19\u0E32\u0E17\u0E35 \u0E23\u0E30\u0E1A\u0E1A\u0E2A\u0E48\u0E07\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A\u0E43\u0E2B\u0E49\u0E2D\u0E31\u0E15\u0E42\u0E19\u0E21\u0E31\u0E15\u0E34 \u0E02\u0E49\u0E2D\u0E17\u0E35\u0E48\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E15\u0E2D\u0E1A\u0E44\u0E14\u0E49 0 \u0E04\u0E30\u0E41\u0E19\u0E19";
         }
-        const card = el3(
+        const card = el4(
           "div",
           `rounded-2xl border-2 p-5 space-y-2 ${result.passed ? "border-emerald-500 bg-emerald-50" : "border-rose-400 bg-rose-50"}`
         );
         card.dataset.passed = String(result.passed);
-        const verdict = el3("div", `flex items-center gap-2 text-lg font-extrabold ${result.passed ? "text-emerald-900" : "text-rose-900"}`);
+        const verdict = el4("div", `flex items-center gap-2 text-lg font-extrabold ${result.passed ? "text-emerald-900" : "text-rose-900"}`);
         verdict.append(
-          icon(result.passed ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
-          el3("span", "", result.passed ? "\u0E1C\u0E48\u0E32\u0E19\u0E40\u0E01\u0E13\u0E11\u0E4C" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19\u0E40\u0E01\u0E13\u0E11\u0E4C")
+          icon2(result.passed ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
+          el4("span", "", result.passed ? "\u0E1C\u0E48\u0E32\u0E19\u0E40\u0E01\u0E13\u0E11\u0E4C" : "\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19\u0E40\u0E01\u0E13\u0E11\u0E4C")
         );
-        const score = el3("div", "text-3xl font-extrabold text-slate-900");
+        const score = el4("div", "text-3xl font-extrabold text-slate-900");
         score.id = "exam-score";
         score.textContent = `${result.score} / ${result.maxScore} \u0E04\u0E30\u0E41\u0E19\u0E19`;
         card.append(
           verdict,
           score,
-          el3("p", "text-sm text-slate-800", `\u0E04\u0E34\u0E14\u0E40\u0E1B\u0E47\u0E19 ${Math.round(result.percent)}% (\u0E40\u0E01\u0E13\u0E11\u0E4C\u0E1C\u0E48\u0E32\u0E19 ${EXAM_RULES.passingScore} \u0E04\u0E30\u0E41\u0E19\u0E19 = ${EXAM_RULES.passingPercent}%) \xB7 \u0E15\u0E2D\u0E1A\u0E16\u0E39\u0E01 ${result.correctCount} \u0E08\u0E32\u0E01 ${EXAM_RULES.questionCount} \u0E02\u0E49\u0E2D`),
-          el3("p", "text-xs text-slate-700", `${LOCK_TEXT[result.lockReason]} \xB7 \u0E43\u0E0A\u0E49\u0E40\u0E27\u0E25\u0E32 ${formatClock(result.durationSeconds)} \u0E19\u0E32\u0E17\u0E35 \xB7 \u0E23\u0E2B\u0E31\u0E2A\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A ${formatAttemptCode(assessment.seed)}`),
-          el3(
+          el4("p", "text-sm text-slate-800", `\u0E04\u0E34\u0E14\u0E40\u0E1B\u0E47\u0E19 ${Math.round(result.percent)}% (\u0E40\u0E01\u0E13\u0E11\u0E4C\u0E1C\u0E48\u0E32\u0E19 ${EXAM_RULES.passingScore} \u0E04\u0E30\u0E41\u0E19\u0E19 = ${EXAM_RULES.passingPercent}%) \xB7 \u0E15\u0E2D\u0E1A\u0E16\u0E39\u0E01 ${result.correctCount} \u0E08\u0E32\u0E01 ${EXAM_RULES.questionCount} \u0E02\u0E49\u0E2D`),
+          el4("p", "text-xs text-slate-700", `${LOCK_TEXT[result.lockReason]} \xB7 \u0E43\u0E0A\u0E49\u0E40\u0E27\u0E25\u0E32 ${formatClock(result.durationSeconds)} \u0E19\u0E32\u0E17\u0E35 \xB7 \u0E23\u0E2B\u0E31\u0E2A\u0E02\u0E49\u0E2D\u0E2A\u0E2D\u0E1A ${formatAttemptCode(assessment.seed)}`),
+          el4(
             "p",
             "text-xs text-slate-700",
             saved ? "\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25\u0E25\u0E48\u0E32\u0E2A\u0E38\u0E14\u0E44\u0E27\u0E49\u0E43\u0E19\u0E40\u0E1A\u0E23\u0E32\u0E27\u0E4C\u0E40\u0E0B\u0E2D\u0E23\u0E4C\u0E19\u0E35\u0E49\u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19 (Local Storage) \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E2A\u0E48\u0E07\u0E44\u0E1B\u0E17\u0E35\u0E48\u0E43\u0E14" : "\u0E44\u0E21\u0E48\u0E2A\u0E32\u0E21\u0E32\u0E23\u0E16\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E1C\u0E25\u0E43\u0E19\u0E40\u0E1A\u0E23\u0E32\u0E27\u0E4C\u0E40\u0E0B\u0E2D\u0E23\u0E4C\u0E19\u0E35\u0E49\u0E44\u0E14\u0E49 (\u0E1E\u0E37\u0E49\u0E19\u0E17\u0E35\u0E48\u0E40\u0E01\u0E47\u0E1A\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E16\u0E39\u0E01\u0E1B\u0E34\u0E14\u0E2B\u0E23\u0E37\u0E2D\u0E40\u0E15\u0E47\u0E21) \u0E42\u0E1B\u0E23\u0E14\u0E08\u0E14\u0E04\u0E30\u0E41\u0E19\u0E19\u0E19\u0E35\u0E49\u0E44\u0E27\u0E49"
@@ -4535,23 +6186,23 @@
         resultSummary.replaceChildren(card);
         const items = result.items.map((item, position) => {
           const correct = item.isCorrect;
-          const entry = el3("li", `rounded-2xl border-2 p-4 space-y-3 ${correct ? "border-emerald-400 bg-white" : "border-rose-300 bg-white"}`);
+          const entry = el4("li", `rounded-2xl border-2 p-4 space-y-3 ${correct ? "border-emerald-400 bg-white" : "border-rose-300 bg-white"}`);
           entry.dataset.result = correct ? "correct" : "incorrect";
-          const head = el3("div", "flex flex-wrap items-center justify-between gap-2");
-          const label = el3("div", `flex items-center gap-2 font-extrabold ${correct ? "text-emerald-900" : "text-rose-900"}`);
+          const head = el4("div", "flex flex-wrap items-center justify-between gap-2");
+          const label = el4("div", `flex items-center gap-2 font-extrabold ${correct ? "text-emerald-900" : "text-rose-900"}`);
           label.append(
-            icon(correct ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
-            el3("span", "", `\u0E02\u0E49\u0E2D ${position + 1}: ${correct ? "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07" : item.status === "blank" ? "\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E15\u0E2D\u0E1A" : "\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07"}`)
+            icon2(correct ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark"),
+            el4("span", "", `\u0E02\u0E49\u0E2D ${position + 1}: ${correct ? "\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07" : item.status === "blank" ? "\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E15\u0E2D\u0E1A" : "\u0E44\u0E21\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07"}`)
           );
-          head.append(label, el3("span", "text-sm font-bold text-slate-800", `${item.score}/${item.maxScore} \u0E04\u0E30\u0E41\u0E19\u0E19`));
-          const stem = el3("p", "text-sm text-slate-900 leading-relaxed", item.question.stemTh);
-          const given = el3("p", "text-sm text-slate-800");
+          head.append(label, el4("span", "text-sm font-bold text-slate-800", `${item.score}/${item.maxScore} \u0E04\u0E30\u0E41\u0E19\u0E19`));
+          const stem = el4("p", "text-sm text-slate-900 leading-relaxed", item.question.stemTh);
+          const given = el4("p", "text-sm text-slate-800");
           given.textContent = `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13: ${describeAnswer(item.question, item.answer)}`;
-          const right = el3("p", "text-sm text-slate-900 font-semibold", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: ${describeCorrect(item.question)}`);
-          const details = el3("details", "rounded-xl bg-slate-50 border border-slate-200 p-3");
-          const body = el3("div", "mt-3");
+          const right = el4("p", "text-sm text-slate-900 font-semibold", `\u0E04\u0E33\u0E15\u0E2D\u0E1A\u0E17\u0E35\u0E48\u0E16\u0E39\u0E01\u0E15\u0E49\u0E2D\u0E07: ${describeCorrect(item.question)}`);
+          const details = el4("details", "rounded-xl bg-slate-50 border border-slate-200 p-3");
+          const body = el4("div", "mt-3");
           body.append(createSolution(item.question));
-          details.append(el3("summary", "cursor-pointer text-sm font-bold text-blue-700", "\u0E04\u0E33\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E41\u0E25\u0E30\u0E27\u0E34\u0E18\u0E35\u0E04\u0E34\u0E14"), body);
+          details.append(el4("summary", "cursor-pointer text-sm font-bold text-blue-700", "\u0E04\u0E33\u0E2D\u0E18\u0E34\u0E1A\u0E32\u0E22\u0E41\u0E25\u0E30\u0E27\u0E34\u0E18\u0E35\u0E04\u0E34\u0E14"), body);
           entry.append(head, stem, given, right, details);
           return entry;
         });
@@ -4592,7 +6243,7 @@
       });
       resultAgain.addEventListener("click", () => {
         assessment = null;
-        show("start");
+        show2("start");
         refreshStartView();
         nameInput.focus();
       });
@@ -4600,7 +6251,7 @@
         if (document.visibilityState === "visible") tick();
       });
       storageWarning.classList.toggle("hidden", storageUsable());
-      show("start");
+      show2("start");
       refreshStartView();
       return { getAssessment: () => assessment };
     }
@@ -4646,6 +6297,7 @@
       TabNavigatorAdapter.init();
       renderAllMathFormulas();
       ScrollRegionsAdapter.init();
+      initIsolated("SIM01A / SIM01B activities", () => DiceActivityUIAdapter.init(document));
       DiceLabUIAdapter.init(document);
       RadiationExplorerUIAdapter.init(document);
       DecayCurveUIAdapter.init(document);

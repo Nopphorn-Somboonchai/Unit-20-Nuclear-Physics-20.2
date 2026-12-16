@@ -18,7 +18,8 @@ import { run, assert } from './helpers/harness.js';
 import { APP_CONFIG, ASSESSMENT_SETTINGS, STORAGE_NAMESPACE } from '../src/shared/config.js';
 import { SECTION_IDS, LEARN_TAB_IDS } from '../src/adapters/ui/tab-navigator.js';
 import { listWorkedExampleIds } from '../src/application/worked-examples.js';
-import { DiceLab, FACE_CHOICES, MODES, PAINTED_CHOICES } from '../src/application/dice-lab.js';
+import { DiceLab, EXPLORE_FACES, MODES, PAINTED_CHOICES } from '../src/application/dice-lab.js';
+import { CARD_PARTS } from '../src/adapters/ui/dice-activity-ui.js';
 import { RadiationExplorer, VIEWS } from '../src/application/radiation-explorer.js';
 import { DecayCurveExplorer, ELEMENT_X_HALF_LIFE, MAX_HALF_LIVES, QUANTITIES, STEPS_PER_HALF_LIFE } from '../src/application/decay-curve-explorer.js';
 import { BARRIERS, HALF_LIVES, RADIATIONS } from '../src/physics/radiation-data.js';
@@ -112,7 +113,8 @@ await run('Architecture — layering and purity', {
     const expected = {
       physics: ['decay.js', 'element-symbols.js', 'radiation-data.js', 'units.js'],
       application: [
-        'assessment-bank.js', 'assessment-rules.js', 'decay-curve-explorer.js', 'dice-lab.js', 'nuclide-format.js', 'practice-session.js',
+        'activity-content.js', 'assessment-bank.js', 'assessment-rules.js', 'constant-activity.js', 'decay-curve-explorer.js', 'dice-lab.js',
+        'half-life-activity.js', 'lab-access.js', 'lab-activity.js', 'nuclide-format.js', 'practice-session.js',
         'radiation-explorer.js', 'timed-assessment.js', 'worked-examples.js'
       ]
     };
@@ -214,7 +216,7 @@ await run('Residue of Units 20.1 and 19.3 — nothing carried over', {
     // Canvases live ONLY inside #sec-simulations (P02); text fields, sliders and radios live ONLY
     // inside #sec-simulations (P02), #sec-practice and #sec-exam (P03).
     const outsideSimulations = html.replace(sectionMarkup('sec-simulations'), '');
-    assert.doesNotMatch(outsideSimulations, /<canvas\b/i, 'the only canvases on the page are SIM01, SIM02 and INFO01');
+    assert.doesNotMatch(outsideSimulations, /<canvas\b/i, 'canvases sit only in the simulations section');
     const outsideInteractive = ['sec-simulations', 'sec-practice', 'sec-exam']
       .reduce((rest, id) => rest.replace(sectionMarkup(id), ''), html);
     assert.doesNotMatch(outsideInteractive, /<form\b|<input\b|<textarea\b|<select\b/i, 'inputs only in the simulation, practice and exam sections');
@@ -254,10 +256,10 @@ await run('Project identity', {
     assert.match(read(join(ROOT, 'README.md')), /ว33206[^\n]*ภาคเรียนที่ 2/);
     assert.doesNotMatch(html, /ภาคเรียนที่ 1/);
   },
-  'dependency freeze: no dependency beyond the approved set of Unit 20.1'() {
+  'dependency freeze: the approved set of Unit 20.1, and docx to build the worksheets (development only)'() {
     const pkg = JSON.parse(read(join(ROOT, 'package.json')));
     assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@tailwindcss/cli', 'katex', 'tailwindcss']);
-    assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ['@e2e-dev/web', 'e2e', 'esbuild']);
+    assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ['@e2e-dev/web', 'docx', 'e2e', 'esbuild']);
   },
   'every file named in the npm test script exists'() {
     const pkg = JSON.parse(read(join(ROOT, 'package.json')));
@@ -323,13 +325,15 @@ await run('index.html — structure, handlers and accessibility', {
     }
   },
   'inline handlers call registered functions with valid arguments'() {
-    const registered = new Set(['showSection', 'switchLearnTab', 'openLearnPart', 'toggleMobileMenu']);
+    const registered = new Set(['showSection', 'switchLearnTab', 'openLearnPart', 'openSimulation', 'toggleMobileMenu']);
+    const ids = new Set(idsIn(html));
     const handlers = [...html.matchAll(/onclick="(\w+)\(([^)]*)\)"/g)];
     assert.ok(handlers.length > 15);
     for (const [, fn, rawArg] of handlers) {
       assert.ok(registered.has(fn), `onclick calls unregistered function ${fn}`);
       const arg = rawArg.replace(/['"]/g, '');
       if (fn === 'showSection') assert.ok(SECTION_IDS.includes(arg), `showSection('${arg}') is not a section`);
+      if (fn === 'openSimulation') assert.ok(ids.has(arg) && ids.has(`${arg}-title`), `openSimulation('${arg}') has no card`);
       if (fn === 'switchLearnTab' || fn === 'openLearnPart') {
         assert.ok(LEARN_TAB_IDS.includes(arg), `${fn}('${arg}') is not a tab`);
       }
@@ -646,10 +650,11 @@ await run('index.html — practice and exam sections (P03)', {
     }
     assert.match(start, /Local Storage/, 'the privacy note says results stay in this browser');
   },
-  'the lesson links to SIM02 (PART B), SIM01 (PART D and E) and INFO01 (PART E), and nothing is announced as coming soon'() {
-    for (const [part, link] of [['b', 'sim02'], ['d', 'sim01'], ['e', 'sim01'], ['e', 'info01']]) {
+  'the lesson links to SIM02 (PART B), SIM01A (PART D), SIM01B and INFO01 (PART E), and nothing is announced as coming soon'() {
+    for (const [part, link] of [['b', 'sim02'], ['d', 'sim01a'], ['e', 'sim01b'], ['e', 'info01']]) {
       const panel = panelMarkup(`learn-tab-part-${part}`);
-      assert.match(panel, new RegExp(`data-link="${link}"[^]*?showSection\\('simulations'\\)`), `PART ${part.toUpperCase()} opens the Simulations page for ${link}`);
+      const open = link.startsWith('sim01') ? `openSimulation\\('${link}'\\)` : "showSection\\('simulations'\\)";
+      assert.match(panel, new RegExp(`data-link="${link}"[^]*?${open}`), `PART ${part.toUpperCase()} opens ${link}`);
       assert.doesNotMatch(panel, /data-availability="unavailable"|<canvas/);
     }
   },
@@ -676,13 +681,14 @@ function simMarkup(id, nextId) {
 }
 
 await run('index.html and adapters — Simulations section', {
-  'the section is available, holds SIM01, SIM02 and INFO01, and announces nothing as coming soon'() {
+  'the section is available, holds SIM01A, SIM01B, the free exploration, SIM02 and INFO01, and announces nothing as coming soon'() {
     const section = sectionMarkup('sec-simulations');
     assert.match(section, /^<section id="sec-simulations" data-availability="available"/);
     assert.match(section, /<h2\b[^>]*tabindex="-1"/);
     assert.match(section, /showSection\('home'\)/, 'a way back to the home page');
     assert.match(section, /openLearnPart\('part-d'\)/, 'a link to the theory (PART D)');
-    assert.equal((section.match(/<canvas\b/g) ?? []).length, 3, 'SIM01, SIM02 and INFO01 each have one canvas');
+    const canvases = [...section.matchAll(/<canvas id="([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(canvases, ['sim01a-tray', 'sim01a-graph', 'sim01b-tray', 'sim01b-graph', 'sim01-canvas', 'sim02-canvas', 'info01-canvas']);
     assert.doesNotMatch(section, /data-availability="unavailable"|เร็ว ๆ นี้/);
   },
   'each adapter finds every element it looks up'() {
@@ -703,6 +709,7 @@ await run('index.html and adapters — Simulations section', {
   },
   'the adapters use no innerHTML, storage, network, timers, animation loop, randomness or eval'() {
     for (const file of [
+      'adapters/ui/dice-activity-ui.js', 'adapters/canvas/dice-tray-plotter.js', 'adapters/canvas/half-life-graph-plotter.js',
       'adapters/ui/dice-lab-ui.js', 'adapters/ui/radiation-explorer-ui.js', 'adapters/ui/decay-curve-ui.js', 'adapters/ui/nuclide-picker.js',
       'adapters/canvas/dice-lab-plotter.js', 'adapters/canvas/radiation-plotter.js', 'adapters/canvas/decay-curve-plotter.js'
     ]) {
@@ -711,18 +718,46 @@ await run('index.html and adapters — Simulations section', {
     }
   },
   'the plotters only draw: they import nothing from the physics or application layers'() {
-    for (const name of ['dice-lab', 'radiation', 'decay-curve']) {
+    for (const name of ['dice-tray', 'half-life-graph', 'dice-lab', 'radiation', 'decay-curve']) {
       assert.deepEqual(parseImports(read(join(SRC, `adapters/canvas/${name}-plotter.js`))), [], `${name}-plotter draws the snapshot it is given`);
     }
   }
 });
 
-await run('index.html and adapters — SIM01 dice laboratory', {
-  'SIM01 offers both activities, the three dice, one or two painted faces, a throw slider, throw again and reset'() {
+await run('index.html and adapters — SIM01A and SIM01B activities', {
+  'both cards have every part that the adapter looks up'() {
+    const ids = new Set(idsIn(html));
+    for (const prefix of ['sim01a', 'sim01b']) {
+      for (const part of CARD_PARTS) assert.ok(ids.has(`${prefix}-${part}`), `#${prefix}-${part}`);
+    }
+  },
+  'each card offers its own worksheet, and the file exists'() {
+    for (const [id, next, file] of [['sim01a', 'sim01b', 'worksheet-20-1.docx'], ['sim01b', 'sim01', 'worksheet-20-2.docx']]) {
+      const card = simMarkup(id, next);
+      const link = card.match(/<a\b[^>]*\.docx[^>]*>/)?.[0] ?? '';
+      assert.ok(link.includes(`href="./assets/worksheets/${file}"`), file);
+      assert.match(link, /download="[^"]+\.docx"/);
+      assert.match(card, /ดาวน์โหลดใบงานเปล่า \(\.docx\)/);
+      assert.ok(existsSync(join(ROOT, 'assets/worksheets', file)), file);
+    }
+  },
+  'room and student number have labels; the passcode field hides what is typed; nothing theoretical (R2-D02)'() {
+    for (const [id, next] of [['sim01a', 'sim01b'], ['sim01b', 'sim01']]) {
+      const card = simMarkup(id, next);
+      for (const field of ['room', 'roll', 'teacher-pin']) assert.match(card, new RegExp(`<label[^>]*for="${id}-${field}"`), field);
+      assert.match(card.match(new RegExp(`<input[^>]*id="${id}-teacher-pin"[^>]*>`))[0], /type="password"/);
+      assert.doesNotMatch(card, /เส้นทฤษฎี|ค่าตามทฤษฎี|ค่าคาดหวัง|0\.693/);
+    }
+  }
+});
+
+await run('index.html and adapters — SIM01 free exploration', {
+  'SIM01 offers both activities, the ten- and twenty-faced dice, one or two painted faces, a throw slider, throw again and reset'() {
     const sim = simMarkup('sim01', 'sim02');
     const values = (name) => [...sim.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, 'g'))].map((m) => m[1]);
     assert.deepEqual(values('sim01-mode'), [...MODES]);
-    assert.deepEqual(values('sim01-faces').map(Number), [...FACE_CHOICES]);
+    assert.deepEqual(values('sim01-faces').map(Number), [...EXPLORE_FACES]);
+    assert.doesNotMatch(sim.match(/<details id="sim01-details"[^>]*>/)[0], /\sopen/, 'closed until the learner opens it');
     assert.deepEqual(values('sim01-painted').map(Number), [...PAINTED_CHOICES]);
     for (const id of ['sim01-throw', 'sim01-throw-again', 'sim01-reset', 'sim01-set']) assert.match(sim, new RegExp(`id="${id}"`), id);
     assert.match(sim, /<label for="sim01-throw"/);

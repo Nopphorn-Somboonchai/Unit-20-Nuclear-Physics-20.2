@@ -2,8 +2,8 @@ import { beforeEach, describe, test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
 /**
- * Unit 20.2 — SIM01 "dice laboratory" E2E.
- * Covers both activities (20.1 and 20.2), the dice and painted faces, throwing again, Reset, the record
+ * Unit 20.2 — SIM01 free exploration E2E (the activities are covered by dice-activities.e2e.ts).
+ * Covers both ways of throwing, the dice and painted faces, throwing again, Reset, the record
  * table, that nothing theoretical is shown (decision R2-D02), accessibility basics and the layouts.
  */
 
@@ -12,7 +12,9 @@ import { expect } from 'e2e';
 async function openSimulations(browser: any) {
   await browser.locator('[data-nav-card="simulations"]').click();
   await expect(browser.locator('#sec-simulations')).toBeVisible();
-  await expect(browser.locator('#sim01-canvas')).toBeAttached();
+  await expect(browser.locator('#sim01-canvas')).toBeHidden();
+  await browser.locator('#sim01-details > summary').click();
+  await expect(browser.locator('#sim01-canvas')).toBeVisible();
 }
 
 /** A fingerprint of the pixels on the canvas: it must change when the picture changes. */
@@ -35,7 +37,7 @@ async function tableNumbers(browser: any): Promise<number[][]> {
   return browser.evaluate(() => [...document.querySelectorAll('#sim01-table-body tr')].map((row) => [...row.children].map((cell) => Number(cell.textContent))));
 }
 
-describe('Unit 20.2 SIM01 — dice laboratory', () => {
+describe('Unit 20.2 SIM01 — free exploration', () => {
   beforeEach(async ({ app }) => {
     await app.open('/');
   });
@@ -124,7 +126,8 @@ describe('Unit 20.2 SIM01 — dice laboratory', () => {
       } else {
         await browser.locator('[data-nav-card="simulations"]').click();
       }
-      await expect(browser.locator('#sim01-canvas')).toBeAttached();
+      await browser.locator('#sim01-details > summary').click();
+      await expect(browser.locator('#sim01-canvas')).toBeVisible();
       await browser.locator(radio('mode', 'half-life')).click();
       const layout = await browser.evaluate(() => {
         const canvas = document.querySelector<HTMLCanvasElement>('#sim01-canvas')!;

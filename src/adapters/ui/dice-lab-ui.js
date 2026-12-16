@@ -1,6 +1,6 @@
 /**
  * @file dice-lab-ui.js
- * @description UI Adapter for SIM01 — the dice laboratory. Binds the markup in `index.html`
+ * @description UI Adapter for the free exploration with 10- and 20-faced dice. Binds the markup in `index.html`
  * (`#sim01`) to `DiceLab`:
  *   - the mode, number of faces and number of painted faces (native radio inputs),
  *   - the slider that steps through the throws, "throw again" and reset,
@@ -62,7 +62,7 @@ function showTable(head, body, { headers, rows }) {
 
 export class DiceLabUIAdapter {
   /**
-   * Wire SIM01 if its markup is present.
+   * Wire the exploration if its markup is present.
    * @param {Document} [root=document]
    * @returns {DiceLab | null} The laboratory, or null when `#sim01` is absent.
    */

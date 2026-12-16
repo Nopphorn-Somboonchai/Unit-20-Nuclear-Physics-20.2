@@ -214,7 +214,7 @@
           </p>
         </button>
 
-        <!-- 2. Simulations (available: SIM01, SIM02, INFO01) -->
+        <!-- 2. Simulations (available: SIM01A, SIM01B, SIM02, INFO01) -->
         <button type="button" onclick="showSection('simulations')" data-nav-card="simulations"
           data-availability="available"
           class="group text-left bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-cyan-300 hover:shadow-md transition-all duration-300 relative overflow-hidden cursor-pointer">
@@ -231,7 +231,7 @@
               aria-hidden="true"></i>
           </h3>
           <p class="text-sm text-slate-600 leading-relaxed relative z-10">
-            SIM01 ห้องทดลองลูกบาศก์ — ทอดลูกบาศก์จำลองการสลายและครึ่งชีวิต ·
+            SIM01A และ SIM01B — กิจกรรมทอดลูกบาศก์จำลองการสลายและครึ่งชีวิต พร้อมใบงาน ·
             SIM02 สำรวจรังสี α β γ — ดูการเบนในสนามแม่เหล็กและการทะลุผ่านวัสดุ ·
             INFO01 กราฟการสลายและครึ่งชีวิต — ดูปริมาณที่เหลือเมื่อเวลาผ่านไป
           </p>
@@ -1477,14 +1477,14 @@
             <li>ทำซ้ำโดยเปลี่ยนเป็น 40 และ 50 ลูก แล้วเปรียบเทียบอัตราส่วนที่ได้</li>
           </ol>
           <div class="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm text-slate-700 flex items-center justify-between gap-3 flex-wrap"
-            data-availability="available" data-link="sim01">
+            data-availability="available" data-link="sim01a">
             <span class="flex items-center gap-2">
               <i class="fa-solid fa-diagram-project text-cyan-700" aria-hidden="true"></i>
-              <span>SIM01 ห้องทดลองลูกบาศก์ โหมดค่าคงตัวการสลาย: ทอด 30, 40 และ 50 ลูก อย่างละ 5 ครั้ง แล้วดูค่าเฉลี่ยและอัตราส่วน</span>
+              <span>SIM01A: ทอด 30, 40 และ 50 ลูก อย่างละ 5 ครั้ง นับ บันทึก และคำนวณด้วยตนเอง พร้อมใบงาน</span>
             </span>
-            <button type="button" onclick="showSection('simulations')"
+            <button type="button" onclick="openSimulation('sim01a')"
               class="min-h-[44px] px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold rounded-lg transition cursor-pointer flex items-center gap-1.5">
-              <i class="fa-solid fa-flask" aria-hidden="true"></i> เปิดหน้า Simulations
+              <i class="fa-solid fa-flask" aria-hidden="true"></i> ทำกิจกรรม 20.1
             </button>
           </div>
           <p class="text-sm text-slate-700 leading-relaxed">
@@ -1640,14 +1640,14 @@
             <li><strong>ตอนที่ 2:</strong> แต้มสีเพิ่มอีก 1 หน้าในด้านตรงข้ามกับหน้าเดิม แล้วทำซ้ำตามขั้นตอนเดียวกัน</li>
           </ol>
           <div class="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm text-slate-700 flex items-center justify-between gap-3 flex-wrap"
-            data-availability="available" data-link="sim01">
+            data-availability="available" data-link="sim01b">
             <span class="flex items-center gap-2">
               <i class="fa-solid fa-diagram-project text-cyan-700" aria-hidden="true"></i>
-              <span>SIM01 ห้องทดลองลูกบาศก์ โหมดครึ่งชีวิต: ทอด 40 ลูกซ้ำ 3 รอบ แล้วเปรียบเทียบการแต้มสี 1 หน้ากับ 2 หน้า</span>
+              <span>SIM01B: ทอด 40 ลูก 3 รอบ เขียนกราฟในใบงาน แล้วเปรียบเทียบการแต้มสี 1 หน้ากับ 2 หน้า</span>
             </span>
-            <button type="button" onclick="showSection('simulations')"
+            <button type="button" onclick="openSimulation('sim01b')"
               class="min-h-[44px] px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold rounded-lg transition cursor-pointer flex items-center gap-1.5">
-              <i class="fa-solid fa-flask" aria-hidden="true"></i> เปิดหน้า Simulations
+              <i class="fa-solid fa-flask" aria-hidden="true"></i> ทำกิจกรรม 20.2
             </button>
           </div>
           <h4 class="text-sm font-bold text-slate-800">ผลจากกิจกรรม</h4>
@@ -2014,7 +2014,7 @@
     </section>
 
     <!-- ========================================================================
-         SECTION 3: SIMULATIONS (sec-simulations) — SIM01, SIM02 and the INFO01 infographic
+         SECTION 3: SIMULATIONS (sec-simulations) — SIM01A, SIM01B, SIM02 and the INFO01 infographic
          ======================================================================== -->
     <section id="sec-simulations" data-availability="available"
       class="hidden space-y-6 animate-[fadeIn_0.3s_ease-out]">
@@ -2024,7 +2024,9 @@
             🔬 Simulations: แบบจำลองเชิงโต้ตอบ
           </h2>
           <p class="text-sm text-slate-600">
-            SIM01 ห้องทดลองลูกบาศก์ · SIM02 สำรวจรังสี α β γ ·
+            <a href="#sim01a" class="text-cyan-700 underline hover:text-cyan-900">SIM01A ค่าคงตัวการสลาย</a> ·
+            <a href="#sim01b" class="text-cyan-700 underline hover:text-cyan-900">SIM01B ครึ่งชีวิต</a> ·
+            <a href="#sim02" class="text-cyan-700 underline hover:text-cyan-900">SIM02 รังสี α β γ</a> ·
             <a href="#info01" class="text-cyan-700 underline hover:text-cyan-900">INFO01 กราฟการสลายและครึ่งชีวิต</a>
           </p>
         </div>
@@ -2035,48 +2037,409 @@
       </div>
 
       <!-- ======================================================================
-           SIM01 — Dice laboratory, activities 20.1 and 20.2 (wired by src/adapters/ui/dice-lab-ui.js)
+           SIM01A — activity 20.1 (wired by src/adapters/ui/dice-activity-ui.js; both cards have the same parts)
            ====================================================================== -->
-      <div id="sim01" data-sim="sim01"
-        class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-slate-200 space-y-5">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <h3 class="text-lg font-bold text-cyan-700 flex items-center gap-2">
-            <i class="fa-solid fa-dice" aria-hidden="true"></i> SIM01 · ห้องทดลองลูกบาศก์
+      <div id="sim01a" data-sim="sim01a"
+        class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-slate-200 border-t-4 border-t-cyan-600 space-y-5 scroll-mt-40">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h3 id="sim01a-title" tabindex="-1" class="text-lg font-bold text-cyan-800 flex items-center gap-2 focus:outline-none">
+            <i class="fa-solid fa-dice" aria-hidden="true"></i> SIM01A · กิจกรรม 20.1 ค่าคงตัวการสลาย
           </h3>
-          <span class="text-xs text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
-            กิจกรรม 20.1 และ 20.2
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <a id="sim01a-worksheet" href="./assets/worksheets/worksheet-20-1.docx" download="ใบงานกิจกรรม-20-1-การสลายของนิวเคลียส.docx"
+              class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold bg-blue-700 hover:bg-blue-800 text-white inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-file-word" aria-hidden="true"></i> ดาวน์โหลดใบงานเปล่า (.docx)
+            </a>
+            <button type="button" id="sim01a-teacher-toggle" aria-pressed="false" aria-expanded="false" aria-controls="sim01a-teacher-panel"
+              class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-key" aria-hidden="true"></i> <span>โหมดสาธิตครู</span>
+            </button>
+          </div>
         </div>
 
+        <p class="text-sm text-slate-700 leading-relaxed">ทอดลูกบาศก์ 6 หน้าที่แต้มสี 1 หน้า จำนวน 30, 40 และ 50 ลูก อย่างละ 5 ครั้ง เพื่อหาความน่าจะเป็นที่ลูกบาศก์จะหงายหน้าแต้มสี ผลทุกค่าได้จากการทอดแบบสุ่ม</p>
+        <div class="rounded-xl border border-cyan-300 bg-cyan-50 text-cyan-950 px-4 py-3 text-sm font-semibold leading-relaxed">กติกาของกิจกรรมนี้: หลังทอดแต่ละครั้ง ใส่ลูกบาศก์กลับลงกล่องทั้งหมด และบันทึกจำนวนลูกที่หงายหน้าแต้มสี</div>
+
+        <!-- Teacher passcode -->
+        <div id="sim01a-teacher-panel" class="hidden rounded-xl border border-amber-400 bg-amber-50 p-4 space-y-2">
+          <label for="sim01a-teacher-pin" class="block text-sm font-bold text-amber-950">รหัสผ่านครู (เปิดโหมดสาธิตของทั้งสองกิจกรรม)</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="password" id="sim01a-teacher-pin" autocomplete="off" maxlength="40" aria-describedby="sim01a-teacher-error"
+              class="min-h-[44px] w-48 rounded-lg border border-amber-500 bg-white px-3 py-2 text-base text-slate-900" />
+            <button type="button" id="sim01a-teacher-unlock" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950">ปลดล็อก</button>
+            <button type="button" id="sim01a-teacher-cancel" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ยกเลิก</button>
+          </div>
+          <p id="sim01a-teacher-error" role="alert" class="hidden text-sm font-semibold text-rose-800">รหัสผ่านไม่ถูกต้อง</p>
+        </div>
+
+        <!-- Teacher demonstration bar -->
+        <div id="sim01a-demo" role="group" aria-label="โหมดสาธิตครู" class="hidden rounded-xl border-2 border-amber-500 bg-amber-50 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-bold text-amber-950">
+              <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> โหมดสาธิตครู · <span id="sim01a-demo-owner"></span>
+            </p>
+            <button type="button" id="sim01a-demo-exit" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">กลับไปที่งานของนักเรียน</button>
+          </div>
+          <p id="sim01a-demo-step" role="status" class="text-sm text-slate-900"></p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="sim01a-demo-prev" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ขั้นก่อนหน้า</button>
+            <button type="button" id="sim01a-demo-next" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950">ขั้นถัดไป</button>
+            <button type="button" id="sim01a-demo-new" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เปลี่ยนชุดสาธิต</button>
+          </div>
+          <div class="flex flex-wrap items-end gap-2 border-t border-amber-300 pt-3">
+            <div>
+              <label for="sim01a-demo-room" class="block text-xs font-bold text-slate-800 mb-1">ห้อง (1–20)</label>
+              <input type="text" id="sim01a-demo-room" inputmode="numeric" autocomplete="off" maxlength="3" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <div>
+              <label for="sim01a-demo-roll" class="block text-xs font-bold text-slate-800 mb-1">เลขที่ (1–40)</label>
+              <input type="text" id="sim01a-demo-roll" inputmode="numeric" autocomplete="off" maxlength="3" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <button type="button" id="sim01a-demo-inspect" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ดูเฉลยของนักเรียนคนนี้</button>
+            <p id="sim01a-demo-error" role="alert" class="hidden w-full text-sm font-semibold text-rose-800"></p>
+          </div>
+        </div>
+
+        <!-- Steps and progress -->
+        <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+              <i class="fa-solid fa-list-ol" aria-hidden="true"></i> ขั้นตอนการทำกิจกรรม (ทำตามทีละขั้น)
+            </h4>
+            <button type="button" id="sim01a-steps-toggle" aria-expanded="true" aria-controls="sim01a-steps" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ซ่อนขั้นตอน</button>
+          </div>
+          <div id="sim01a-progress" class="space-y-1.5">
+            <p id="sim01a-progress-label" class="text-xs font-semibold text-indigo-800"></p>
+            <div id="sim01a-progress-track" role="progressbar" aria-labelledby="sim01a-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+              class="h-2 w-full overflow-hidden rounded-full bg-indigo-100">
+              <div id="sim01a-progress-bar" class="h-full w-0 bg-emerald-600"></div>
+            </div>
+          </div>
+          <ol id="sim01a-steps" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></ol>
+        </div>
+
+        <!-- Who is working: every room and student number has its own set of throws -->
+        <div id="sim01a-identity" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <p class="text-sm text-slate-700 leading-relaxed">กรอกห้องและเลขที่ของตนเองก่อนเริ่ม แต่ละคนได้ผลการทอดคนละชุด และเลขที่เดิมได้ผลชุดเดิมเสมอ</p>
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label for="sim01a-room" class="block text-xs font-bold text-slate-800 mb-1">ม.6 ห้อง (1–20)</label>
+              <input type="text" id="sim01a-room" inputmode="numeric" autocomplete="off" maxlength="3" aria-invalid="false" aria-describedby="sim01a-identity-error" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <div>
+              <label for="sim01a-roll" class="block text-xs font-bold text-slate-800 mb-1">เลขที่ (1–40)</label>
+              <input type="text" id="sim01a-roll" inputmode="numeric" autocomplete="off" maxlength="3" aria-invalid="false" aria-describedby="sim01a-identity-error" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <button type="button" id="sim01a-start" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white">เริ่มกิจกรรม</button>
+          </div>
+          <p id="sim01a-identity-error" role="alert" class="hidden text-sm font-semibold text-rose-800"></p>
+        </div>
+        <div id="sim01a-owner" class="hidden rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="sim01a-owner-label" class="text-sm font-bold text-slate-900"></p>
+            <button type="button" id="sim01a-restart" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เริ่มใหม่ / เปลี่ยนเลขที่</button>
+          </div>
+          <div id="sim01a-restart-confirm" class="hidden flex flex-wrap items-center gap-2">
+            <p class="text-sm font-semibold text-rose-800">ผลและคำตอบของกิจกรรมนี้จะถูกล้างทั้งหมด</p>
+            <button type="button" id="sim01a-restart-yes" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-rose-700 hover:bg-rose-800 text-white">ล้างแล้วเริ่มใหม่</button>
+            <button type="button" id="sim01a-restart-no" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ทำต่อ</button>
+          </div>
+        </div>
+
+        <!-- Throwing and recording -->
+        <div id="sim01a-work" class="hidden space-y-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div id="sim01a-boxes" role="group" aria-label="ใส่ลูกบาศก์ลงกล่อง" class="flex flex-wrap gap-2"></div>
+            <div class="flex flex-wrap items-end gap-2">
+              <button type="button" id="sim01a-throw" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-dice" aria-hidden="true"></i> ทอดลูกบาศก์
+              </button>
+              <div id="sim01a-entry" class="hidden flex flex-wrap items-end gap-2">
+                <div>
+                  <label id="sim01a-entry-label" for="sim01a-count" class="block text-xs font-bold text-slate-800 mb-1"></label>
+                  <input type="text" id="sim01a-count" inputmode="numeric" autocomplete="off" maxlength="4" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+                </div>
+                <button type="button" id="sim01a-record" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-emerald-700 hover:bg-emerald-800 text-white">บันทึกผล</button>
+              </div>
+              <button type="button" id="sim01a-demo-show" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เฉลยจำนวน</button>
+              <button type="button" id="sim01a-demo-record" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-emerald-700 hover:bg-emerald-800 text-white">บันทึกผล</button>
+              <button type="button" id="sim01a-demo-finish" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ทอดจนครบ 5 ครั้ง</button>
+            </div>
+          </div>
+          <p id="sim01a-feedback" role="status" class="hidden"></p>
+          <div class="bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
+            <canvas id="sim01a-tray" role="img" aria-label="ถาดทอดลูกบาศก์ ยังไม่ได้ใส่ลูกบาศก์ลงกล่อง" class="w-full h-[340px] md:h-[320px] block">
+              เบราว์เซอร์นี้ไม่รองรับภาพ canvas จึงแสดงลูกบาศก์ไม่ได้
+            </canvas>
+          </div>
+          <p class="text-xs text-slate-700">หน้าที่แต้มสีคือหน้าสีส้มเข้ม จุดสีขาว หน้าที่ไม่แต้มสีคือหน้าสีขาว จุดสีเข้ม</p>
+          <div id="sim01a-forms" class="space-y-4"></div>
+          <div id="sim01a-lines" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+            <h4 class="text-sm font-bold text-amber-950">วิธีคำนวณ</h4>
+            <ol id="sim01a-line-list" class="list-decimal pl-5 space-y-1.5 text-base text-slate-900"></ol>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="sim01a-line-next" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950"></button>
+              <button type="button" id="sim01a-line-all" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">แสดงทั้งหมด</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Graph (activity with a graph only; stays hidden until the learner has read their own) -->
+        <div id="sim01a-graph-box" class="hidden space-y-2">
+          <h4 class="text-sm font-bold text-slate-800">กราฟจากผลการทอดชุดนี้</h4>
+          <div class="rounded-xl overflow-hidden border border-slate-300">
+            <canvas id="sim01a-graph" role="img" aria-label="กราฟค่าเฉลี่ยของจำนวนลูกที่เหลือกับจำนวนครั้งที่ทอด" class="w-full h-[400px] md:h-[480px] block"></canvas>
+          </div>
+          <p id="sim01a-graph-text" class="text-sm text-slate-800 leading-relaxed"></p>
+        </div>
+
+        <!-- Record table -->
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-800">ตารางบันทึกผล กิจกรรม 20.1</h4>
+          <div id="sim01a-parts" role="group" aria-label="เลือกตารางของแต่ละตอน" class="hidden flex flex-wrap gap-2"></div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full min-w-[720px] text-sm text-left border-collapse" data-table="sim01a">
+              <caption id="sim01a-table-caption" class="sr-only">ตารางบันทึกผลการทอดลูกบาศก์</caption>
+              <thead id="sim01a-table-head">
+                <tr class="bg-slate-900 text-white">
+                  <th scope="col" class="px-3 py-2 font-bold">จำนวนลูก</th>
+                </tr>
+              </thead>
+              <tbody id="sim01a-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Questions -->
+        <div class="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+          <h4 class="text-sm font-bold text-teal-950 flex items-center gap-2">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i> คำถามท้ายกิจกรรม 20.1
+          </h4>
+          <p class="text-xs text-slate-700">เขียนคำตอบของตนเองก่อน จึงดูแนวคำตอบได้ คำตอบอยู่ในหน้านี้เท่านั้นและจะหายไปเมื่อรีเฟรช ให้เขียนลงในใบงานด้วย</p>
+          <ol id="sim01a-questions" class="space-y-3"></ol>
+        </div>
+      </div>
+
+      <!-- ======================================================================
+           SIM01B — activity 20.2 (wired by src/adapters/ui/dice-activity-ui.js; both cards have the same parts)
+           ====================================================================== -->
+      <div id="sim01b" data-sim="sim01b"
+        class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-slate-200 border-t-4 border-t-purple-600 space-y-5 scroll-mt-40">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h3 id="sim01b-title" tabindex="-1" class="text-lg font-bold text-purple-800 flex items-center gap-2 focus:outline-none">
+            <i class="fa-solid fa-dice" aria-hidden="true"></i> SIM01B · กิจกรรม 20.2 ครึ่งชีวิต
+          </h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <a id="sim01b-worksheet" href="./assets/worksheets/worksheet-20-2.docx" download="ใบงานกิจกรรม-20-2-ครึ่งชีวิต.docx"
+              class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold bg-blue-700 hover:bg-blue-800 text-white inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-file-word" aria-hidden="true"></i> ดาวน์โหลดใบงานเปล่า (.docx)
+            </a>
+            <button type="button" id="sim01b-teacher-toggle" aria-pressed="false" aria-expanded="false" aria-controls="sim01b-teacher-panel"
+              class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-key" aria-hidden="true"></i> <span>โหมดสาธิตครู</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-700 leading-relaxed">ทอดลูกบาศก์ 6 หน้า 40 ลูก จำนวน 3 รอบ ตอนที่ 1 แต้มสี 1 หน้า ตอนที่ 2 แต้มสี 2 หน้า แล้วเขียนกราฟเพื่อหาจำนวนครั้งที่ทำให้ลูกบาศก์เหลือครึ่งหนึ่ง ผลทุกค่าได้จากการทอดแบบสุ่ม</p>
+        <div class="rounded-xl border border-purple-300 bg-purple-50 text-purple-950 px-4 py-3 text-sm font-semibold leading-relaxed">กติกาของกิจกรรมนี้: หลังทอดแต่ละครั้ง คัดลูกที่หงายหน้าแต้มสีออก ทอดเฉพาะลูกที่เหลือ และบันทึกจำนวนลูกที่เหลือ</div>
+
+        <!-- Teacher passcode -->
+        <div id="sim01b-teacher-panel" class="hidden rounded-xl border border-amber-400 bg-amber-50 p-4 space-y-2">
+          <label for="sim01b-teacher-pin" class="block text-sm font-bold text-amber-950">รหัสผ่านครู (เปิดโหมดสาธิตของทั้งสองกิจกรรม)</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="password" id="sim01b-teacher-pin" autocomplete="off" maxlength="40" aria-describedby="sim01b-teacher-error"
+              class="min-h-[44px] w-48 rounded-lg border border-amber-500 bg-white px-3 py-2 text-base text-slate-900" />
+            <button type="button" id="sim01b-teacher-unlock" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950">ปลดล็อก</button>
+            <button type="button" id="sim01b-teacher-cancel" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ยกเลิก</button>
+          </div>
+          <p id="sim01b-teacher-error" role="alert" class="hidden text-sm font-semibold text-rose-800">รหัสผ่านไม่ถูกต้อง</p>
+        </div>
+
+        <!-- Teacher demonstration bar -->
+        <div id="sim01b-demo" role="group" aria-label="โหมดสาธิตครู" class="hidden rounded-xl border-2 border-amber-500 bg-amber-50 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-bold text-amber-950">
+              <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> โหมดสาธิตครู · <span id="sim01b-demo-owner"></span>
+            </p>
+            <button type="button" id="sim01b-demo-exit" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">กลับไปที่งานของนักเรียน</button>
+          </div>
+          <p id="sim01b-demo-step" role="status" class="text-sm text-slate-900"></p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="sim01b-demo-prev" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ขั้นก่อนหน้า</button>
+            <button type="button" id="sim01b-demo-next" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950">ขั้นถัดไป</button>
+            <button type="button" id="sim01b-demo-new" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เปลี่ยนชุดสาธิต</button>
+          </div>
+          <div class="flex flex-wrap items-end gap-2 border-t border-amber-300 pt-3">
+            <div>
+              <label for="sim01b-demo-room" class="block text-xs font-bold text-slate-800 mb-1">ห้อง (1–20)</label>
+              <input type="text" id="sim01b-demo-room" inputmode="numeric" autocomplete="off" maxlength="3" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <div>
+              <label for="sim01b-demo-roll" class="block text-xs font-bold text-slate-800 mb-1">เลขที่ (1–40)</label>
+              <input type="text" id="sim01b-demo-roll" inputmode="numeric" autocomplete="off" maxlength="3" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <button type="button" id="sim01b-demo-inspect" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ดูเฉลยของนักเรียนคนนี้</button>
+            <p id="sim01b-demo-error" role="alert" class="hidden w-full text-sm font-semibold text-rose-800"></p>
+          </div>
+        </div>
+
+        <!-- Steps and progress -->
+        <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+              <i class="fa-solid fa-list-ol" aria-hidden="true"></i> ขั้นตอนการทำกิจกรรม (ทำตามทีละขั้น)
+            </h4>
+            <button type="button" id="sim01b-steps-toggle" aria-expanded="true" aria-controls="sim01b-steps" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ซ่อนขั้นตอน</button>
+          </div>
+          <div id="sim01b-progress" class="space-y-1.5">
+            <p id="sim01b-progress-label" class="text-xs font-semibold text-indigo-800"></p>
+            <div id="sim01b-progress-track" role="progressbar" aria-labelledby="sim01b-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+              class="h-2 w-full overflow-hidden rounded-full bg-indigo-100">
+              <div id="sim01b-progress-bar" class="h-full w-0 bg-emerald-600"></div>
+            </div>
+          </div>
+          <ol id="sim01b-steps" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></ol>
+        </div>
+
+        <!-- Who is working: every room and student number has its own set of throws -->
+        <div id="sim01b-identity" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <p class="text-sm text-slate-700 leading-relaxed">กรอกห้องและเลขที่ของตนเองก่อนเริ่ม แต่ละคนได้ผลการทอดคนละชุด และเลขที่เดิมได้ผลชุดเดิมเสมอ</p>
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label for="sim01b-room" class="block text-xs font-bold text-slate-800 mb-1">ม.6 ห้อง (1–20)</label>
+              <input type="text" id="sim01b-room" inputmode="numeric" autocomplete="off" maxlength="3" aria-invalid="false" aria-describedby="sim01b-identity-error" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <div>
+              <label for="sim01b-roll" class="block text-xs font-bold text-slate-800 mb-1">เลขที่ (1–40)</label>
+              <input type="text" id="sim01b-roll" inputmode="numeric" autocomplete="off" maxlength="3" aria-invalid="false" aria-describedby="sim01b-identity-error" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+            </div>
+            <button type="button" id="sim01b-start" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white">เริ่มกิจกรรม</button>
+          </div>
+          <p id="sim01b-identity-error" role="alert" class="hidden text-sm font-semibold text-rose-800"></p>
+        </div>
+        <div id="sim01b-owner" class="hidden rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="sim01b-owner-label" class="text-sm font-bold text-slate-900"></p>
+            <button type="button" id="sim01b-restart" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เริ่มใหม่ / เปลี่ยนเลขที่</button>
+          </div>
+          <div id="sim01b-restart-confirm" class="hidden flex flex-wrap items-center gap-2">
+            <p class="text-sm font-semibold text-rose-800">ผลและคำตอบของกิจกรรมนี้จะถูกล้างทั้งหมด</p>
+            <button type="button" id="sim01b-restart-yes" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-rose-700 hover:bg-rose-800 text-white">ล้างแล้วเริ่มใหม่</button>
+            <button type="button" id="sim01b-restart-no" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ทำต่อ</button>
+          </div>
+        </div>
+
+        <!-- Throwing and recording -->
+        <div id="sim01b-work" class="hidden space-y-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div id="sim01b-boxes" role="group" aria-label="ใส่ลูกบาศก์ลงกล่อง" class="flex flex-wrap gap-2"></div>
+            <div class="flex flex-wrap items-end gap-2">
+              <button type="button" id="sim01b-throw" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-dice" aria-hidden="true"></i> ทอดลูกบาศก์
+              </button>
+              <div id="sim01b-entry" class="hidden flex flex-wrap items-end gap-2">
+                <div>
+                  <label id="sim01b-entry-label" for="sim01b-count" class="block text-xs font-bold text-slate-800 mb-1"></label>
+                  <input type="text" id="sim01b-count" inputmode="numeric" autocomplete="off" maxlength="4" class="min-h-[44px] w-24 rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900" />
+                </div>
+                <button type="button" id="sim01b-record" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-emerald-700 hover:bg-emerald-800 text-white">บันทึกผล</button>
+              </div>
+              <button type="button" id="sim01b-demo-show" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">เฉลยจำนวน</button>
+              <button type="button" id="sim01b-demo-record" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-emerald-700 hover:bg-emerald-800 text-white">บันทึกผล</button>
+              <button type="button" id="sim01b-demo-finish" class="hidden min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">ทอดจนครบรอบนี้</button>
+            </div>
+          </div>
+          <p id="sim01b-feedback" role="status" class="hidden"></p>
+          <div class="bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
+            <canvas id="sim01b-tray" role="img" aria-label="ถาดทอดลูกบาศก์ ยังไม่ได้ใส่ลูกบาศก์ลงกล่อง" class="w-full h-[340px] md:h-[320px] block">
+              เบราว์เซอร์นี้ไม่รองรับภาพ canvas จึงแสดงลูกบาศก์ไม่ได้
+            </canvas>
+          </div>
+          <p class="text-xs text-slate-700">หน้าที่แต้มสีคือหน้าสีส้มเข้ม จุดสีขาว หน้าที่ไม่แต้มสีคือหน้าสีขาว จุดสีเข้ม</p>
+          <div id="sim01b-forms" class="space-y-4"></div>
+          <div id="sim01b-lines" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+            <h4 class="text-sm font-bold text-amber-950">วิธีคำนวณและอ่านกราฟ</h4>
+            <ol id="sim01b-line-list" class="list-decimal pl-5 space-y-1.5 text-base text-slate-900"></ol>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="sim01b-line-next" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-amber-400 hover:bg-amber-500 text-slate-950"></button>
+              <button type="button" id="sim01b-line-all" class="min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-white text-slate-700 border border-slate-300 hover:bg-slate-100">แสดงทั้งหมด</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Graph (activity with a graph only; stays hidden until the learner has read their own) -->
+        <div id="sim01b-graph-box" class="hidden space-y-2">
+          <h4 class="text-sm font-bold text-slate-800">กราฟจากผลการทอดชุดนี้</h4>
+          <div class="rounded-xl overflow-hidden border border-slate-300">
+            <canvas id="sim01b-graph" role="img" aria-label="กราฟค่าเฉลี่ยของจำนวนลูกที่เหลือกับจำนวนครั้งที่ทอด" class="w-full h-[400px] md:h-[480px] block"></canvas>
+          </div>
+          <p id="sim01b-graph-text" class="text-sm text-slate-800 leading-relaxed"></p>
+        </div>
+
+        <!-- Record table -->
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-800">ตารางบันทึกผล กิจกรรม 20.2</h4>
+          <div id="sim01b-parts" role="group" aria-label="เลือกตารางของแต่ละตอน" class="hidden flex flex-wrap gap-2"></div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full min-w-[480px] text-sm text-left border-collapse" data-table="sim01b">
+              <caption id="sim01b-table-caption" class="sr-only">ตารางบันทึกผลการทอดลูกบาศก์</caption>
+              <thead id="sim01b-table-head">
+                <tr class="bg-slate-900 text-white">
+                  <th scope="col" class="px-3 py-2 font-bold">ครั้งที่ทอด</th>
+                </tr>
+              </thead>
+              <tbody id="sim01b-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Questions -->
+        <div class="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+          <h4 class="text-sm font-bold text-teal-950 flex items-center gap-2">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i> คำถามท้ายกิจกรรม 20.2
+          </h4>
+          <p class="text-xs text-slate-700">เขียนคำตอบของตนเองก่อน จึงดูแนวคำตอบได้ คำตอบอยู่ในหน้านี้เท่านั้นและจะหายไปเมื่อรีเฟรช ให้เขียนลงในใบงานด้วย</p>
+          <ol id="sim01b-questions" class="space-y-3"></ol>
+        </div>
+      </div>
+
+      <!-- ======================================================================
+           Free exploration with 10- and 20-faced dice, not part of the activities (wired by src/adapters/ui/dice-lab-ui.js)
+           ====================================================================== -->
+      <div id="sim01" data-sim="sim01"
+        class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-slate-200">
+        <details id="sim01-details">
+        <summary class="cursor-pointer min-h-[44px] flex items-center gap-2 text-base font-bold text-slate-800">
+          <i class="fa-solid fa-dice-d20 text-cyan-700" aria-hidden="true"></i> สำรวจเพิ่มเติม: ลูกเหลี่ยม 10 และ 20 หน้า (ไม่ใช่ส่วนของกิจกรรม)
+        </summary>
+        <div class="space-y-5 pt-4">
+
         <p class="text-sm text-slate-700 leading-relaxed">
-          ทอดลูกบาศก์ที่แต้มสีแทนนิวเคลียสกัมมันตรังสี ลูกที่<strong>หงายหน้าแต้มสี</strong>เปรียบได้กับนิวเคลียสที่สลาย ผลทุกค่าได้จากการทอดแบบสุ่มในแบบจำลอง กดทอดใหม่แล้วผลจะเปลี่ยนไป
+          ทอดลูกเหลี่ยมที่แต้มสีแทนนิวเคลียสกัมมันตรังสี ลูกที่<strong>หงายหน้าแต้มสี</strong>เปรียบได้กับนิวเคลียสที่สลาย ผลทุกค่าได้จากการทอดแบบสุ่มในแบบจำลอง กดทอดใหม่แล้วผลจะเปลี่ยนไป
         </p>
 
         <!-- Controls -->
         <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
           <div class="space-y-2">
-            <div id="sim01-mode-label" class="text-xs font-bold text-slate-700">เลือกกิจกรรม</div>
+            <div id="sim01-mode-label" class="text-xs font-bold text-slate-700">เลือกวิธีทอด</div>
             <div role="radiogroup" aria-labelledby="sim01-mode-label" class="grid grid-cols-1 lg:grid-cols-2 gap-2">
               <label class="flex items-center gap-2 min-h-[44px] min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 cursor-pointer hover:bg-slate-50 has-[:checked]:border-cyan-600 has-[:checked]:bg-cyan-50">
                 <input type="radio" name="sim01-mode" value="constant" checked class="h-4 w-4 shrink-0 accent-cyan-600" />
-                <span class="min-w-0"><strong>ค่าคงตัวการสลาย</strong> (กิจกรรม 20.1) ทอด 30, 40, 50 ลูก อย่างละ 5 ครั้ง</span>
+                <span class="min-w-0"><strong>ค่าคงตัวการสลาย</strong> ทอด 30, 40, 50 ลูก อย่างละ 5 ครั้ง</span>
               </label>
               <label class="flex items-center gap-2 min-h-[44px] min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 cursor-pointer hover:bg-slate-50 has-[:checked]:border-cyan-600 has-[:checked]:bg-cyan-50">
                 <input type="radio" name="sim01-mode" value="half-life" class="h-4 w-4 shrink-0 accent-cyan-600" />
-                <span class="min-w-0"><strong>ครึ่งชีวิต</strong> (กิจกรรม 20.2) ทอด 40 ลูก คัดลูกที่หงายหน้าแต้มสีออก ทำ 3 รอบ</span>
+                <span class="min-w-0"><strong>ครึ่งชีวิต</strong> ทอด 40 ลูก คัดลูกที่หงายหน้าแต้มสีออก ทำ 3 รอบ</span>
               </label>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-2">
               <div id="sim01-faces-label" class="text-xs font-bold text-slate-700">จำนวนหน้าของลูกเหลี่ยม</div>
-              <div role="radiogroup" aria-labelledby="sim01-faces-label" class="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
+              <div role="radiogroup" aria-labelledby="sim01-faces-label" class="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                 <label class="flex items-center gap-2 min-h-[44px] min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 cursor-pointer hover:bg-slate-50 has-[:checked]:border-cyan-600 has-[:checked]:bg-cyan-50">
-                  <input type="radio" name="sim01-faces" value="6" checked class="h-4 w-4 shrink-0 accent-cyan-600" />
-                  <span class="min-w-0">6 หน้า</span>
-                </label>
-                <label class="flex items-center gap-2 min-h-[44px] min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 cursor-pointer hover:bg-slate-50 has-[:checked]:border-cyan-600 has-[:checked]:bg-cyan-50">
-                  <input type="radio" name="sim01-faces" value="10" class="h-4 w-4 shrink-0 accent-cyan-600" />
+                  <input type="radio" name="sim01-faces" value="10" checked class="h-4 w-4 shrink-0 accent-cyan-600" />
                   <span class="min-w-0">10 หน้า</span>
                 </label>
                 <label class="flex items-center gap-2 min-h-[44px] min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 cursor-pointer hover:bg-slate-50 has-[:checked]:border-cyan-600 has-[:checked]:bg-cyan-50">
@@ -2120,7 +2483,7 @@
         </div>
 
         <div class="bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
-          <canvas id="sim01-canvas" role="img" aria-label="กราฟผลการทอดลูกบาศก์"
+          <canvas id="sim01-canvas" role="img" aria-label="กราฟผลการทอดลูกเหลี่ยม"
             class="w-full h-[420px] md:h-[460px] block">
             เบราว์เซอร์นี้ไม่รองรับภาพ canvas — ดูผลการทอดในตารางด้านล่างแทน
           </canvas>
@@ -2130,15 +2493,15 @@
         <dl id="sim01-readouts" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="rounded-xl bg-amber-50 border border-amber-300 p-3 min-w-0">
             <dt class="text-[11px] font-bold text-amber-800">ทอด 30 ลูก</dt>
-            <dd class="mt-0.5 text-sm md:text-base font-bold text-amber-950 break-words" data-sim01-value="n30">หงายหน้าแต้มสีครั้งที่ 1: 4 ลูก</dd>
+            <dd class="mt-0.5 text-sm md:text-base font-bold text-amber-950 break-words" data-sim01-value="n30">หงายหน้าแต้มสีครั้งที่ 1: 6 ลูก</dd>
           </div>
           <div class="rounded-xl bg-cyan-50 border border-cyan-300 p-3 min-w-0">
             <dt class="text-[11px] font-bold text-cyan-800">ทอด 40 ลูก</dt>
-            <dd class="mt-0.5 text-sm md:text-base font-bold text-cyan-950 break-words" data-sim01-value="n40">หงายหน้าแต้มสีครั้งที่ 1: 8 ลูก</dd>
+            <dd class="mt-0.5 text-sm md:text-base font-bold text-cyan-950 break-words" data-sim01-value="n40">หงายหน้าแต้มสีครั้งที่ 1: 4 ลูก</dd>
           </div>
           <div class="rounded-xl bg-pink-50 border border-pink-300 p-3 min-w-0">
             <dt class="text-[11px] font-bold text-pink-800">ทอด 50 ลูก</dt>
-            <dd class="mt-0.5 text-sm md:text-base font-bold text-pink-950 break-words" data-sim01-value="n50">หงายหน้าแต้มสีครั้งที่ 1: 9 ลูก</dd>
+            <dd class="mt-0.5 text-sm md:text-base font-bold text-pink-950 break-words" data-sim01-value="n50">หงายหน้าแต้มสีครั้งที่ 1: 3 ลูก</dd>
           </div>
         </dl>
 
@@ -2148,10 +2511,10 @@
         </div>
 
         <div class="space-y-2">
-          <h4 class="text-sm font-bold text-slate-800">ตารางบันทึกผล</h4>
+          <h4 class="text-sm font-bold text-slate-800">ตารางผลการทอด</h4>
           <div class="overflow-x-auto rounded-xl border border-slate-200">
             <table class="w-full min-w-[640px] text-sm text-left border-collapse" data-table="sim01">
-              <caption class="sr-only">ผลการทอดลูกบาศก์แต่ละครั้ง ค่าเฉลี่ย และอัตราส่วนหรือจำนวนลูกที่เหลือ</caption>
+              <caption class="sr-only">ผลการทอดลูกเหลี่ยมแต่ละครั้ง ค่าเฉลี่ย และอัตราส่วนหรือจำนวนลูกที่เหลือ</caption>
               <thead id="sim01-table-head">
                 <tr class="bg-slate-900 text-white">
                   <th scope="col" class="p-3 font-bold">จำนวนลูก</th>
@@ -2187,6 +2550,8 @@
             <li><strong>การอ่านจำนวนครั้ง:</strong> อ่านจากเส้นที่ลากต่อจุดค่าเฉลี่ย จึงได้ค่าประมาณที่มีทศนิยม</li>
             <li><strong>ข้อจำกัด:</strong> ใช้ลูกเพียง 30–50 ลูก ผลจึงกระจายมาก ขณะที่ธาตุกัมมันตรังสีจริงมีนิวเคลียสจำนวนมหาศาล</li>
           </ul>
+        </details>
+        </div>
         </details>
       </div>
 

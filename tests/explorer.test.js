@@ -77,10 +77,10 @@ await run('Worked examples — answers of the textbook', {
 });
 
 await run('SIM01 — dice laboratory', {
-  'starts with activity 20.1, a six-faced die with one painted face, set 1'() {
+  'the free exploration starts with activity 20.1, a ten-faced die with one painted face, set 1'() {
     const { drawn, updates, options } = recorder();
     const s = new DiceLab(options).getSnapshot();
-    assert.deepEqual([s.mode, s.faces, s.painted, s.setNumber, s.throwIndex], ['constant', 6, 1, 1, 1]);
+    assert.deepEqual([s.mode, s.faces, s.painted, s.setNumber, s.throwIndex], ['constant', 10, 1, 1, 1]);
     assert.equal(drawn.length, 1);
     assert.equal(updates[0], s, 'plotter and page get the same snapshot');
   },

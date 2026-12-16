@@ -1,6 +1,6 @@
 /**
  * @file dice-lab-plotter.js
- * @description Canvas 2D plotter for SIM01 — the dice laboratory. It only DRAWS the snapshot built by
+ * @description Canvas 2D plotter for the free exploration with 10- and 20-faced dice. It only DRAWS the snapshot built by
  * `src/application/dice-lab.js`; it never calculates physics (Canvas-Guidelines.md).
  *
  * Coordinate system: origin at the top-left of the canvas, x to the right, y downwards, in CSS pixels.
