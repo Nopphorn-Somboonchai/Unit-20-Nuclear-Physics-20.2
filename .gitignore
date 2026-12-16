@@ -1,0 +1,10 @@
+node_modules/
+.e2e/
+.evidence/
+.DS_Store
+Thumbs.db
+*.log
+_site/
+
+# Source books (IPST textbook and teacher manual) are copyrighted: never commit them
+PhysicsBook*
