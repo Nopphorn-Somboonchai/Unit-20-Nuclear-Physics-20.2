@@ -401,6 +401,11 @@ describe('Unit 20.2 PRA01 — practice (P03)', () => {
     await expect(browser.locator('#practice-navigator [data-question-id="C2"]')).toHaveAttribute('aria-current', 'step');
     await browser.locator('#practice-prev').click();
     await expect(browser.locator('#practice-navigator [data-question-id="C1"]')).toHaveAttribute('aria-current', 'step');
+    // Phones: a full keyboard where powers of ten are typed, digits only where the answer is a whole number.
+    await gotoQuestion(browser, 'N1');
+    await expect(browser.locator('#practice-q-answer')).toHaveAttribute('inputmode', 'numeric');
+    await gotoQuestion(browser, 'N3');
+    await expect(browser.locator('#practice-q-answer')).toHaveAttribute('inputmode', 'text');
   });
 });
 

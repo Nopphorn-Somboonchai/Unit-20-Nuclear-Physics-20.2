@@ -145,7 +145,8 @@ export function createQuestionForm(question, { idPrefix, number, value = '', dis
     );
     input.type = 'text';
     input.id = `${idPrefix}-answer`;
-    input.inputMode = 'decimal';
+    // The decimal keypad of a phone has no "e", "×" or "^", so an answer such as 4.38e-4 needs the full keyboard.
+    input.inputMode = question.tolerance === 0 ? 'numeric' : 'text';
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.setAttribute('autocapitalize', 'off');

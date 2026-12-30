@@ -5085,7 +5085,7 @@
       );
       input.type = "text";
       input.id = `${idPrefix}-answer`;
-      input.inputMode = "decimal";
+      input.inputMode = question.tolerance === 0 ? "numeric" : "text";
       input.autocomplete = "off";
       input.spellcheck = false;
       input.setAttribute("autocapitalize", "off");
