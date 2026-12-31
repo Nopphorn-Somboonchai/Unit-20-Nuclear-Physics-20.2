@@ -119,6 +119,8 @@ export class ScrollRegionsAdapter {
     window.addEventListener('load', () => this.scheduleRefresh());
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.scheduleRefresh());
+      // Fonts that a later panel needs load after `ready` has resolved and change the widths again.
+      document.fonts.addEventListener?.('loadingdone', () => this.scheduleRefresh());
     }
 
     if (typeof MutationObserver === 'function') {

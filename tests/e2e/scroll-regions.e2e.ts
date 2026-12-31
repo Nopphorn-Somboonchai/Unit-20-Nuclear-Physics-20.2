@@ -66,6 +66,28 @@ describe('Unit 20.2 — keyboard access to sideways-scrolling content (STB-04)',
     }
   });
 
+  test('a font that arrives after the page has settled still gives the wider content keyboard access', async ({ app, browser }) => {
+    await openPart(app, browser, NARROW, 'b');
+    const seen = await browser.evaluate(async () => {
+      const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const box = document.createElement('div');
+      box.className = 'overflow-x-auto';
+      box.style.cssText = 'font: 12px e2e-late-font, monospace; white-space: nowrap';
+      box.textContent = 'E = mc2 E = mc2 E';
+      document.getElementById('learn-tab-part-b')!.prepend(box);
+      await document.fonts.ready;
+      await pause(500);
+      const before = box.hasAttribute('data-scroll-region');
+      // Only the font changes from here on: no element is added and no class is touched.
+      const face = new FontFace('e2e-late-font', 'url(vendor/katex/fonts/KaTeX_Main-Regular.woff2)', { sizeAdjust: '500%' } as FontFaceDescriptors);
+      document.fonts.add(face);
+      await face.load();
+      await pause(500);
+      return { before, wide: box.scrollWidth > box.clientWidth + 1, after: box.getAttribute('tabindex') };
+    });
+    expect(seen).toEqual({ before: false, wide: true, after: '0' });
+  });
+
   test('keyboard: Tab reaches a scroll region, it shows a visible focus ring, arrow keys scroll it, Tab moves on', async ({ app, browser }) => {
     await openPart(app, browser, NARROW, 'c');
     await expect(browser.locator('#learn-tab-part-c [data-scroll-region]').first()).toBeVisible();

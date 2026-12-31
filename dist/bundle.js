@@ -935,6 +935,7 @@
       window.addEventListener("load", () => this.scheduleRefresh());
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => this.scheduleRefresh());
+        document.fonts.addEventListener?.("loadingdone", () => this.scheduleRefresh());
       }
       if (typeof MutationObserver === "function") {
         new MutationObserver(() => this.scheduleRefresh()).observe(document.body, {
