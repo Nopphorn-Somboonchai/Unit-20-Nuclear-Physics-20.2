@@ -4,7 +4,7 @@
 
 [![Physics Learning Standard v1.13.0](https://img.shields.io/badge/Physics_Learning_Standard-v1.13.0-orange.svg)](.agents/skills/physics-learning-standard/SKILL.md)
 [![Status: R2 pending owner review](https://img.shields.io/badge/Status-R2_pending_owner_review-yellow.svg)](#1-ข้อมูลโครงการ-project-identity)
-[![Tests: 273 Node + 93 E2E](https://img.shields.io/badge/Tests-273_Node_%2B_93_E2E-success.svg)](#8-การทดสอบ-validation)
+[![Tests: 274 Node + 93 E2E](https://img.shields.io/badge/Tests-274_Node_%2B_93_E2E-success.svg)](#8-การทดสอบ-validation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > [!IMPORTANT]
@@ -157,7 +157,7 @@ npm run test:e2e
 powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/physics-learning-standard/references/scripts/validate-repository.ps1 -Target .
 ```
 
-ผลตรวจบันทึกไว้ใน [PROJECT_STATE.md](PROJECT_STATE.md#12-กิจกรรม-201-และ-202-พร้อมใบงานและโหมดครู) ครอบคลุม Node.js 273 รายการ และ Chromium E2E 93 รายการ พร้อมรายการที่ยังไม่ได้ทดสอบ
+ผลตรวจบันทึกไว้ใน [PROJECT_STATE.md](PROJECT_STATE.md#12-กิจกรรม-201-และ-202-พร้อมใบงานและโหมดครู) ครอบคลุม Node.js 274 รายการ และ Chromium E2E 93 รายการ พร้อมรายการที่ยังไม่ได้ทดสอบ
 
 ---
 

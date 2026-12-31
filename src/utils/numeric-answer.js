@@ -9,7 +9,9 @@
  *   decimal            0.167    -3.5    .5
  *   exponent           7.94e-15    7.94E-15
  *   times ten          7.94×10^-15   7.94x10^-15   7.94*10^-15   7.94×10⁻¹⁵   7.94×10-15
+ *   power of ten       10^3    10³
  *   simple fraction    1/2    1/3
+ * A superscript is always read as an exponent: "10³" is 1000 and never 103.
  * Thai digits (๐–๙) and the Unicode minus sign are converted. A comma is NOT accepted (it is
  * ambiguous between a decimal point and a thousands separator), and neither are units.
  */
@@ -23,6 +25,7 @@ const SUPERSCRIPT_MAP = Object.freeze({
 const DECIMAL = '(?:\\d+\\.?\\d*|\\.\\d+)';
 const PLAIN = new RegExp(`^[+-]?${DECIMAL}(?:[eE][+-]?\\d+)?$`);
 const TIMES_TEN = new RegExp(`^([+-]?${DECIMAL})[×xX*·⋅]10\\^?\\(?([+-]?\\d+)\\)?$`);
+const POWER_OF_TEN = /^([+-]?)10\^\(?([+-]?\d+)\)?$/;
 const FRACTION = new RegExp(`^([+-]?${DECIMAL})/(${DECIMAL})$`);
 
 /** Largest exponent we are willing to evaluate; keeps "1e999" from becoming Infinity silently. */
@@ -34,11 +37,13 @@ const MAX_EXPONENT = 400;
  */
 function normalise(text) {
   let out = '';
+  let inSuperscript = false;
   for (const ch of text) {
     const code = ch.codePointAt(0);
     if (code >= THAI_DIGIT_ZERO && code <= THAI_DIGIT_ZERO + 9) {
       out += String(code - THAI_DIGIT_ZERO);
     } else if (Object.hasOwn(SUPERSCRIPT_MAP, ch)) {
+      if (!inSuperscript && !/\^\(?$/.test(out)) out += '^';
       out += SUPERSCRIPT_MAP[ch];
     } else if (ch === '−' || ch === '–' || ch === '—') {
       out += '-';
@@ -47,6 +52,7 @@ function normalise(text) {
     } else {
       out += ch;
     }
+    inSuperscript = Object.hasOwn(SUPERSCRIPT_MAP, ch);
   }
   return out;
 }
@@ -69,6 +75,10 @@ export function parseNumericAnswer(input) {
     const exponent = Number(match[2]);
     if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: 'range' };
     value = Number(match[1]) * 10 ** exponent;
+  } else if ((match = POWER_OF_TEN.exec(text)) !== null) {
+    const exponent = Number(match[2]);
+    if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: 'range' };
+    value = (match[1] === '-' ? -1 : 1) * 10 ** exponent;
   } else if ((match = FRACTION.exec(text)) !== null) {
     const denominator = Number(match[2]);
     if (denominator === 0) return { ok: false, reason: 'range' };

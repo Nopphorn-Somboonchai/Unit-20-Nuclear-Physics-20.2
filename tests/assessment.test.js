@@ -175,6 +175,12 @@ await run('Numeric answers — parsing and the ±3% tolerance', {
   'Thai digits are read as the same number'() {
     assert.deepEqual(parseNumericAnswer('๕๐.๙'), { ok: true, value: 50.9 });
   },
+  'a power of ten alone is read, and a superscript is never read as ordinary digits'() {
+    for (const text of ['10^3', '10³', '1×10³', '10^(3)', '1e3']) assert.deepEqual(parseNumericAnswer(text), { ok: true, value: 1000 }, text);
+    assertClose(parseNumericAnswer('10⁻²').value, 0.01, 1e-12);
+    assertClose(parseNumericAnswer('10³⁴').value, 1e34, 1e-12);
+    for (const text of ['5²', '2^3']) assert.deepEqual(parseNumericAnswer(text), { ok: false, reason: 'format' }, text);
+  },
   'empty, unreadable, unit-carrying or out-of-range text is rejected with a reason'() {
     assert.deepEqual(parseNumericAnswer(''), { ok: false, reason: 'empty' });
     assert.deepEqual(parseNumericAnswer('   '), { ok: false, reason: 'empty' });

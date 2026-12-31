@@ -1682,15 +1682,18 @@
   var DECIMAL = "(?:\\d+\\.?\\d*|\\.\\d+)";
   var PLAIN = new RegExp(`^[+-]?${DECIMAL}(?:[eE][+-]?\\d+)?$`);
   var TIMES_TEN = new RegExp(`^([+-]?${DECIMAL})[\xD7xX*\xB7\u22C5]10\\^?\\(?([+-]?\\d+)\\)?$`);
+  var POWER_OF_TEN = /^([+-]?)10\^\(?([+-]?\d+)\)?$/;
   var FRACTION = new RegExp(`^([+-]?${DECIMAL})/(${DECIMAL})$`);
   var MAX_EXPONENT = 400;
   function normalise(text) {
     let out = "";
+    let inSuperscript = false;
     for (const ch of text) {
       const code = ch.codePointAt(0);
       if (code >= THAI_DIGIT_ZERO && code <= THAI_DIGIT_ZERO + 9) {
         out += String(code - THAI_DIGIT_ZERO);
       } else if (Object.hasOwn(SUPERSCRIPT_MAP, ch)) {
+        if (!inSuperscript && !/\^\(?$/.test(out)) out += "^";
         out += SUPERSCRIPT_MAP[ch];
       } else if (ch === "\u2212" || ch === "\u2013" || ch === "\u2014") {
         out += "-";
@@ -1698,6 +1701,7 @@
       } else {
         out += ch;
       }
+      inSuperscript = Object.hasOwn(SUPERSCRIPT_MAP, ch);
     }
     return out;
   }
@@ -1713,6 +1717,10 @@
       const exponent = Number(match[2]);
       if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: "range" };
       value = Number(match[1]) * 10 ** exponent;
+    } else if ((match = POWER_OF_TEN.exec(text)) !== null) {
+      const exponent = Number(match[2]);
+      if (Math.abs(exponent) > MAX_EXPONENT) return { ok: false, reason: "range" };
+      value = (match[1] === "-" ? -1 : 1) * 10 ** exponent;
     } else if ((match = FRACTION.exec(text)) !== null) {
       const denominator = Number(match[2]);
       if (denominator === 0) return { ok: false, reason: "range" };
